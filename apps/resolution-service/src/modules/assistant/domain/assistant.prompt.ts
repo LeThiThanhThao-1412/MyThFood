@@ -5,6 +5,12 @@ import {
   AiImageKind,
   CaseContextSnapshot,
 } from "./assistant.types";
+import {
+  formatVnDateTime,
+  formatVnDateTimeWithZone,
+  toVnIsoIfUtc,
+  withVnTimes,
+} from "./vn-time";
 
 /**
  * JSON Schema cho `generationConfig.responseSchema` của Gemini
@@ -212,11 +218,14 @@ export const AI_SUGGESTION_SCHEMA = {
     timelineHighlights: {
       type: "array",
       description:
-        "Tối đa 6 mốc quan trọng trong <DONG_THOI_GIAN> (giữ đúng giờ ISO).",
+        "Tối đa 6 mốc quan trọng trong <DONG_THOI_GIAN> (at giữ ISO 8601; event viết giờ Việt Nam GMT+7).",
       items: {
         type: "object",
         properties: {
-          at: { type: "string", description: "Thời điểm ISO." },
+          at: {
+            type: "string",
+            description: "Thời điểm ISO 8601 (hậu tố Z hoặc +07:00).",
+          },
           source: { type: "string", description: "Mã nguồn." },
           event: { type: "string", description: "<= 20 từ." },
         },
@@ -969,6 +978,11 @@ export const AI_SYSTEM_INSTRUCTION = [
   "42. <TIN_HIEU_GPS> là dữ liệu DẪN XUẤT (không có toạ độ nhà khách). minDistanceToDeliveryMeters > 200m tại thời điểm giao + không có ảnh giao hàng ⇒ tín hiệu CHƯA GIAO TẬN NƠI; jumpCount > 0 ⇒ tín hiệu GPS bất thường (GPS_SPOOFING); stoppedMinutes cao ⇒ giải thích giao trễ. Không được nêu địa chỉ cụ thể hay suy đoán nơi ở của khách.",
   "43. <AN_DANH>: KH-/TX-/NH-/ND- là mã giả danh, KHÔNG phải ID thật. Không yêu cầu, không suy đoán, không trích lại tên/SĐT/email/CCCD/địa chỉ. Thiếu dữ liệu nào thì ghi vào evidenceGaps, không bịa.",
   "",
+  "QUY ƯỚC THỜI GIAN (bắt buộc — admin đối chiếu với màn hình hiển thị giờ Việt Nam):",
+  "44. MỌI mốc thời gian trong dữ liệu là GIỜ VIỆT NAM (UTC+7). Chuỗi ISO có hậu tố Z là UTC ⇒ phải CỘNG 7 GIỜ trước khi viết ra; chuỗi đã có +07:00 hoặc kèm (GMT+7) là giờ Việt Nam ⇒ dùng nguyên, TUYỆT ĐỐI không cộng lần hai (sẽ thành lệch 14 giờ).",
+  '45. Khi nêu mốc giờ trong summary / keyFindings / detailedFindings / contradictions / timelineHighlights.event / sideComparison / suggestedResolutionNote, ghi đúng dạng "HH:mm:ss dd/mm/yyyy (GMT+7)" theo giờ Việt Nam. Không in giờ UTC thô và không quên đổi ngày khi cộng 7 giờ vượt qua nửa đêm.',
+  '46. Khoảng chênh lệch ("giao sớm/trễ N phút") tính trong cùng một múi giờ nên không đổi; nhưng giờ tuyệt đối vẫn phải là giờ Việt Nam như luật 44. So sánh "cam kết giao" (D1) với "đã giao" (D3) bằng cả hai mốc đã quy đổi, không trộn một mốc UTC với một mốc GMT+7.',
+  "",
   "CHỈ HỎI KHI THẬT SỰ CẦN (bắt buộc):",
   "18. Đã đủ căn cứ để kết luận (VALID/INVALID) ⇒ followUpQuestions = [] VÀ respondentQuestions = []. Không hỏi thêm cho có.",
   "19. Không hỏi lại thông tin ĐÃ CÓ trong dữ liệu: trạng thái đơn, lý do từ chối/huỷ, số tiền, mốc thời gian, nội dung mô tả.",
@@ -994,7 +1008,10 @@ const MAX_STRING = 400;
 export function compactForPrompt(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return null;
   if (typeof value === "string") {
-    return value.length > MAX_STRING ? `${value.slice(0, MAX_STRING)}…` : value;
+    // Mốc ISO UTC ⇒ giờ Việt Nam: để nguyên `...Z` thì model đọc đúng phần giờ
+    // UTC và lệch 7 giờ so với màn hình admin (xem `domain/vn-time.ts`).
+    const local = toVnIsoIfUtc(value);
+    return local.length > MAX_STRING ? `${local.slice(0, MAX_STRING)}…` : local;
   }
   if (typeof value === "number" || typeof value === "boolean") return value;
   if (Array.isArray(value)) {
@@ -1034,7 +1051,7 @@ export function buildUserPrompt(
   const lines: string[] = [];
 
   lines.push("<VU_VIEC>");
-  lines.push(JSON.stringify(context.case, null, 2));
+  lines.push(JSON.stringify(withVnTimes(context.case), null, 2));
   lines.push("</VU_VIEC>");
   lines.push("");
 
@@ -1063,7 +1080,7 @@ export function buildUserPrompt(
       const flag = item.priceMismatch ? " ⚠ LỆCH GIÁ" : "";
       const stock =
         item.isAvailable === false
-          ? ` · HẾT HÀNG (${item.availabilityStatus ?? "?"}${item.outOfStockUntil ? `, đến ${item.outOfStockUntil}` : ""})`
+          ? ` · HẾT HÀNG (${item.availabilityStatus ?? "?"}${item.outOfStockUntil ? `, đến ${toVnIsoIfUtc(item.outOfStockUntil)}` : ""})`
           : item.availabilityStatus
             ? ` · ${item.availabilityStatus}`
             : "";
@@ -1167,7 +1184,7 @@ export function buildUserPrompt(
       `loại xe ${driver.vehicleType ?? "?"} · mức mệt ${driver.fatigueLevel ?? "?"} · lái liên tục ${driver.consecutiveDrivingMinutes ?? "?"} phút · hôm nay ${driver.totalDrivingMinutesToday ?? "?"} phút`,
     );
     lines.push(
-      `đang giữ ${driver.activeOrderCount ?? "?"}/${driver.maxConcurrentOrders ?? "?"} đơn · training ${driver.isTrainingCompleted ? "xong" : "chưa"} · thâm niên từ ${driver.createdAt ?? "?"}${driver.acceptBlockedUntil ? ` · bị chặn nhận đơn đến ${driver.acceptBlockedUntil}` : ""}`,
+      `đang giữ ${driver.activeOrderCount ?? "?"}/${driver.maxConcurrentOrders ?? "?"} đơn · training ${driver.isTrainingCompleted ? "xong" : "chưa"} · thâm niên từ ${formatVnDateTime(driver.createdAt) ?? "?"}${driver.acceptBlockedUntil ? ` · bị chặn nhận đơn đến ${formatVnDateTime(driver.acceptBlockedUntil) ?? driver.acceptBlockedUntil}` : ""}`,
     );
     lines.push("</HO_SO_TAI_XE>");
     lines.push("");
@@ -1175,8 +1192,16 @@ export function buildUserPrompt(
 
   if (context.timeline && context.timeline.length > 0) {
     lines.push("<DONG_THOI_GIAN>");
+    lines.push(
+      "(mốc giờ bên trái là GIỜ VIỆT NAM GMT+7 · kèm ISO gốc để trả timelineHighlights.at)",
+    );
     for (const event of context.timeline) {
-      lines.push(`[${event.at}] ${event.source} — ${event.event}`);
+      const local = formatVnDateTimeWithZone(event.at);
+      lines.push(
+        local
+          ? `[${local} · ISO ${event.at}] ${event.source} — ${event.event}`
+          : `[${event.at}] ${event.source} — ${event.event}`,
+      );
     }
     lines.push("</DONG_THOI_GIAN>");
     lines.push("");
@@ -1186,10 +1211,10 @@ export function buildUserPrompt(
     const gps = context.gpsSignals;
     lines.push("<TIN_HIEU_GPS>");
     lines.push(
-      `- ${gps.points} điểm, từ ${gps.firstPointAt ?? "?"} đến ${gps.lastPointAt ?? "?"}`,
+      `- ${gps.points} điểm, từ ${formatVnDateTimeWithZone(gps.firstPointAt) ?? "?"} đến ${formatVnDateTimeWithZone(gps.lastPointAt) ?? "?"}`,
     );
     lines.push(
-      `- gần điểm giao nhất ${gps.minDistanceToDeliveryMeters ?? "?"}m lúc ${gps.closestAt ?? "?"}; điểm cuối cách ${gps.lastPointDistanceMeters ?? "?"}m`,
+      `- gần điểm giao nhất ${gps.minDistanceToDeliveryMeters ?? "?"}m lúc ${formatVnDateTimeWithZone(gps.closestAt) ?? "?"}; điểm cuối cách ${gps.lastPointDistanceMeters ?? "?"}m`,
     );
     lines.push(
       `- tốc độ TB ${gps.avgSpeedKmh ?? "?"} km/h, max ${gps.maxSpeedKmh ?? "?"} km/h; nhảy vị trí ${gps.jumpCount}; tỷ lệ điểm trùng ${gps.duplicateRatio}; dừng ${gps.stoppedMinutes} phút`,

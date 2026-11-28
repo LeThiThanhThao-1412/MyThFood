@@ -1,5 +1,6 @@
 import { CaseContextSnapshot } from "../../modules/assistant/domain/assistant.types";
 import {
+  AI_SYSTEM_INSTRUCTION,
   buildImagePrompt,
   buildUserPrompt,
 } from "../../modules/assistant/domain/assistant.prompt";
@@ -258,6 +259,78 @@ describe("buildUserPrompt — dữ liệu mở rộng", () => {
     expect(prompt).not.toContain(
       'Bên KHIẾU NẠI không có ảnh ⇒ reporterImages.support="NO_IMAGE".',
     );
+  });
+});
+
+describe("buildUserPrompt — quy ước giờ Việt Nam (GMT+7)", () => {
+  it("timeline hiển thị giờ Việt Nam kèm ISO gốc để model trả timelineHighlights.at", () => {
+    const prompt = buildUserPrompt(snapshot());
+
+    // 09:00Z → 16:00 giờ Việt Nam (lệch 7 giờ nếu model đọc nguyên chuỗi UTC).
+    expect(prompt).toContain(
+      "[01/01/2026 16:00:00 (GMT+7) · ISO 2026-01-01T09:00:00.000Z] D1 — Đơn được tạo",
+    );
+    expect(prompt).toContain(
+      "[01/01/2026 16:30:00 (GMT+7) · ISO 2026-01-01T09:30:00.000Z] D3 — Hệ thống ghi nhận đã giao",
+    );
+  });
+
+  it("payload D1 và <VU_VIEC> không còn mốc UTC ...Z", () => {
+    const base = snapshot();
+    const prompt = buildUserPrompt({
+      ...base,
+      sources: [
+        {
+          id: "D1",
+          name: "Chi tiết đơn hàng",
+          available: true,
+          payload: {
+            createdAt: "2026-01-01T09:00:00.000Z",
+            promisedDeliveryAt: "2026-01-01T14:32:36.000Z",
+          },
+        },
+      ],
+    } as CaseContextSnapshot);
+
+    // 14:32:36Z → 21:32:36 GMT+7 (đúng ca AI từng báo sai "14:32:36").
+    expect(prompt).toContain(
+      '"promisedDeliveryAt": "2026-01-01T21:32:36+07:00"',
+    );
+    // <VU_VIEC> cũng quy đổi: 11:00Z → 18:00.
+    expect(prompt).toContain('"createdAt": "2026-01-01T18:00:00+07:00"');
+    expect(prompt).not.toContain("2026-01-01T14:32:36.000Z");
+  });
+
+  it("GPS cũng hiển thị giờ Việt Nam, không phải UTC", () => {
+    const prompt = buildUserPrompt({
+      ...snapshot(),
+      gpsSignals: {
+        points: 5,
+        firstPointAt: "2026-01-01T09:00:00.000Z",
+        lastPointAt: "2026-01-01T09:30:00.000Z",
+        minDistanceToDeliveryMeters: 40,
+        closestAt: "2026-01-01T09:29:00.000Z",
+        lastPointDistanceMeters: 45,
+        avgSpeedKmh: 22,
+        maxSpeedKmh: 45,
+        jumpCount: 0,
+        duplicateRatio: 0.1,
+        stoppedMinutes: 4,
+      },
+    } as CaseContextSnapshot);
+
+    expect(prompt).toContain(
+      "từ 01/01/2026 16:00:00 (GMT+7) đến 01/01/2026 16:30:00 (GMT+7)",
+    );
+    expect(prompt).toContain("lúc 01/01/2026 16:29:00 (GMT+7)");
+  });
+
+  it("system instruction có luật múi giờ bắt buộc", () => {
+    expect(AI_SYSTEM_INSTRUCTION).toContain("QUY ƯỚC THỜI GIAN");
+    expect(AI_SYSTEM_INSTRUCTION).toContain("GIỜ VIỆT NAM (UTC+7)");
+    expect(AI_SYSTEM_INSTRUCTION).toContain("CỘNG 7 GIỜ");
+    expect(AI_SYSTEM_INSTRUCTION).toContain("(GMT+7)");
+    expect(AI_SYSTEM_INSTRUCTION).toContain("không cộng lần hai");
   });
 });
 

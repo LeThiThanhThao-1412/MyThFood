@@ -565,3 +565,55 @@ Log kèm `imageStatus=<status>` trong dòng `analyze` để đối chiếu `dock
 - Test: `glm.client.spec.ts` (fallback vision, overload ⇒ `imageFailure`, `VISION_MODEL=none`),
   `assistant.spec.ts` (chẩn đoán theo từng `status`), `integration-image.spec.ts`
   (retry DNS, không retry 404, cache bật/tắt), `case-context.spec.ts` (giữ slot cả hai bên).
+
+---
+
+## Cập nhật: sửa lỗi "AI báo giờ lệch 7 giờ" so với màn hình admin
+
+Hiện tượng gặp trên môi trường chạy thật (khiếu nại `DELIVERY_LATE`): thẻ đơn trong
+`admin-portal` hiện **"Giao lúc 20:57:02 28/11/2026"** nhưng trợ lý AI viết
+**"Hệ thống ghi nhận đã giao lúc 13:57:02"** — lệch đúng **7 giờ**, trong khi phần
+chênh lệch ("sớm hơn 35 phút") vẫn đúng.
+
+### Nguyên nhân
+
+1. `timeline.ts` dùng `Date#toISOString()` ⇒ **luôn** là UTC (`...Z`), bất kể
+   `TZ=Asia/Ho_Chi_Minh` của container (`toISOString()` là UTC theo spec ECMAScript,
+   `TZ` không ảnh hưởng).
+2. `<DONG_THOI_GIAN>` / `<TIN_HIEU_GPS>` / `<NGUON_DU_LIEU>` in nguyên chuỗi đó cho
+   model ⇒ model đọc đúng phần giờ UTC rồi viết lại (13:57:02).
+3. `admin-portal` lại format bằng `Asia/Ho_Chi_Minh` (`lib/format.ts`) ⇒ người đọc
+   thấy 20:57:02.
+4. System instruction **không có luật múi giờ nào** nên model không biết phải +7.
+
+Chênh lệch vẫn đúng vì hai mốc (cam kết giao D1, đã giao D3) cùng bị lệch một hằng số.
+
+### Cách sửa
+
+- **`domain/vn-time.ts` (mới)** — một nguồn duy nhất cho quy ước thời gian:
+  `formatVnDateTime` (`28/11/2026 20:57:02`), `formatVnDateTimeWithZone` (kèm `(GMT+7)`),
+  `toVnIsoString` (`2026-11-28T20:57:02+07:00` — vẫn ISO 8601 nên `new Date()` parse đúng),
+  `toVnIsoIfUtc`, `withVnTimes`, `parseVnDateTime`. Dùng offset cố định +07:00
+  (Việt Nam không có DST) để không phụ thuộc tzdata/ICU của container.
+- **`assistant.prompt.ts`** — `<DONG_THOI_GIAN>` in `[28/11/2026 20:57:02 (GMT+7) · ISO 2026-11-28T13:57:02.000Z] …`
+  (giờ Việt Nam trước, ISO gốc sau để model trả đúng `timelineHighlights.at`);
+  GPS + hồ sơ tài xế + `outOfStockUntil` cũng theo giờ Việt Nam; `compactForPrompt()`
+  và `<VU_VIEC>` đổi mọi mốc ISO `Z` sang `+07:00` nên D1/D2/D3/D7/D9/D10 không còn mốc UTC.
+- **System instruction** — thêm khối `QUY ƯỚC THỜI GIAN` (luật 44–46): dữ liệu là
+  giờ Việt Nam, chuỗi `Z` phải +7, chuỗi đã `+07:00`/`(GMT+7)` **không cộng lần hai**
+  (nếu không sẽ lệch 14 giờ), mọi mốc nêu trong câu trả lời ghi `HH:mm:ss dd/mm/yyyy (GMT+7)`.
+- **`assistant.service.ts`** — `normalize()` đọc được `timelineHighlights.at` cả dạng
+  ISO lẫn dạng hiển thị `dd/mm/yyyy HH:mm:ss (GMT+7)` (parse VN trước, không để
+  `new Date("dd/mm/yyyy")` tự hiểu theo múi giờ server); vẫn chuẩn hoá về ISO UTC để
+  admin-portal format lại.
+
+### Ghi nhớ khi thêm nguồn dữ liệu mới
+
+- Timestamp mới trong prompt: **luôn** đi qua `vn-time.ts` (hoặc để `compactForPrompt`
+  xử lý) — đừng dán chuỗi ISO `...Z` thô vào câu chữ cho model.
+- `snapshot.timeline[].at` **vẫn là ISO UTC**: dùng để sort/dedupe và cho
+  `timelineHighlights`/UI; chỉ phần trình bày cho model mới đổi múi giờ.
+- Test: `vn-time.spec.ts` (ca thật 13:57:02Z → 20:57:02, qua nửa đêm, chống cộng giờ
+  hai lần), `prompt-extended.spec.ts` (timeline/GPS/payload hiển thị GMT+7, luật múi giờ),
+  `assistant.spec.ts` (`timelineHighlights.at` dạng giờ Việt Nam được chuẩn hoá).
+  Toàn bộ: `npx jest --config apps/resolution-service/jest.config.js` → **353/353**.

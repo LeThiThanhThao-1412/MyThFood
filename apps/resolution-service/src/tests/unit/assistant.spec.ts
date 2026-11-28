@@ -252,6 +252,43 @@ describe("AssistantService", () => {
       );
     });
 
+    it("chuẩn hoá timelineHighlights.at: nhận cả giờ Việt Nam dạng hiển thị", async () => {
+      const { service } = makeService({
+        ...VALID_RAW,
+        timelineHighlights: [
+          {
+            at: "28/11/2026 20:57:02 (GMT+7)",
+            source: "D3",
+            event: "Hệ thống ghi nhận đã giao lúc 20:57:02",
+          },
+          {
+            at: "2026-11-28T14:32:36.000Z",
+            source: "D1",
+            event: "Cam kết giao 21:32:36 (GMT+7)",
+          },
+          { at: "không rõ", source: "D2", event: "Mốc rác" },
+        ],
+      });
+
+      const result = await service.analyzeCase("case-1", {}, ADMIN_USER as any);
+
+      expect(result.timelineHighlights).toEqual([
+        {
+          at: "2026-11-28T13:57:02.000Z",
+          source: "D3",
+          event: "Hệ thống ghi nhận đã giao lúc 20:57:02",
+        },
+        {
+          at: "2026-11-28T14:32:36.000Z",
+          source: "D1",
+          event: "Cam kết giao 21:32:36 (GMT+7)",
+        },
+      ]);
+      expect(result.warnings.join(" ")).toContain(
+        "timelineHighlights.at không hợp lệ",
+      );
+    });
+
     it("thay enum sai bằng giá trị an toàn và ghi cảnh báo", async () => {
       const { service } = makeService({
         ...VALID_RAW,

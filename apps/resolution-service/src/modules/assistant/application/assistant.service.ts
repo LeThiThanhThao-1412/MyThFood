@@ -61,6 +61,7 @@ import {
   type PairImageReading,
   type PairwiseSummary,
 } from "../domain/image-pair";
+import { parseVnDateTime } from "../domain/vn-time";
 import {
   ASSISTANT_LLM,
   AssistantLlmClient,
@@ -1722,20 +1723,35 @@ export class AssistantService {
       }))
       .filter((item) => !!item.detail);
 
+    // Model có thể trả `at` theo ISO (đúng yêu cầu) hoặc trả lại đúng chuỗi giờ
+    // Việt Nam trong <DONG_THOI_GIAN> ("01/01/2026 16:00:00 (GMT+7)"). Nhận cả hai
+    // để không mất mốc chỉ vì khác định dạng — nhưng KHÔNG để `new Date` tự hiểu
+    // "dd/mm/yyyy" theo múi giờ của server (docker chạy UTC sẽ lệch 7 giờ).
+    const parseHighlightAt = (raw: unknown): string | null => {
+      const vn = parseVnDateTime(raw);
+      if (vn) return vn;
+      const direct = new Date(String(raw ?? ""));
+      return Number.isFinite(direct.getTime()) ? direct.toISOString() : null;
+    };
+
     const timelineHighlights = objects(src.timelineHighlights)
       .slice(0, LIMITS.timelineHighlights)
-      .filter((item) => {
-        const at = new Date(String(item?.at ?? ""));
-        if (!Number.isFinite(at.getTime())) {
+      .map((item) => ({
+        item,
+        raw: item?.at,
+        at: parseHighlightAt(item?.at),
+      }))
+      .filter(({ raw, at }) => {
+        if (!at) {
           warnings.push(
-            `Bỏ timelineHighlights.at không hợp lệ: "${String(item?.at)}"`,
+            `Bỏ timelineHighlights.at không hợp lệ: "${String(raw)}"`,
           );
           return false;
         }
         return true;
       })
-      .map((item) => ({
-        at: new Date(String(item.at)).toISOString(),
+      .map(({ item, at }) => ({
+        at: at as string,
         source: text(item?.source, "timelineHighlights.source").slice(0, 60),
         event: text(item?.event, "timelineHighlights.event"),
       }))
