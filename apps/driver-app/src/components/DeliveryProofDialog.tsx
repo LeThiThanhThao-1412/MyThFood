@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { uploadApi } from "@mythfood/api-client";
+import { ImageLightbox } from "@mythfood/frontend-shared";
 
 export default function DeliveryProofDialog({
   open,
@@ -27,12 +28,15 @@ export default function DeliveryProofDialog({
   const [photoUrl, setPhotoUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [localError, setLocalError] = useState("");
+  /** Ảnh đang xem lớn — tài xế cần soi rõ món ăn/túi hàng trước khi xác nhận. */
+  const [zoomed, setZoomed] = useState(false);
 
   if (!open) return null;
 
   function close() {
     setPhotoUrl("");
     setLocalError("");
+    setZoomed(false);
     onClose();
   }
 
@@ -72,8 +76,8 @@ export default function DeliveryProofDialog({
   const message = localError || serverError || "";
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[80] px-4 pb-6 sm:pb-0">
-      <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[200] px-4 pb-6 sm:pb-0">
+      <div className="bg-white rounded-2xl w-full max-w-md sm:max-w-2xl p-4 sm:p-5 space-y-3 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="font-bold text-[#1a1a2e]">
@@ -126,12 +130,25 @@ export default function DeliveryProofDialog({
         )}
 
         {photoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={photoUrl}
-            alt="Ảnh xác nhận giao hàng"
-            className="w-full max-h-56 object-cover rounded-xl border border-gray-200"
-          />
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setZoomed(true)}
+              title="Bấm để xem lớn"
+              className="block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photoUrl}
+                alt="Ảnh xác nhận giao hàng"
+                className="mx-auto w-full max-h-[46vh] sm:max-h-[56vh] object-contain transition hover:opacity-95"
+              />
+            </button>
+            <p className="text-[11px] text-gray-400 text-center">
+              Bấm vào ảnh để xem kích thước lớn — kiểm tra rõ món ăn/túi hàng
+              trước khi xác nhận.
+            </p>
+          </div>
         )}
 
         {message && (
@@ -151,6 +168,18 @@ export default function DeliveryProofDialog({
           Bắt buộc có ảnh mới được xác nhận giao hàng thành công.
         </p>
       </div>
+
+      <ImageLightbox
+        item={
+          zoomed && photoUrl
+            ? {
+                url: photoUrl,
+                label: "Ảnh xác nhận giao hàng của tài xế",
+              }
+            : null
+        }
+        onClose={() => setZoomed(false)}
+      />
     </div>
   );
 }

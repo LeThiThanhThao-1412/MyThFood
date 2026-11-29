@@ -15,6 +15,7 @@ import {
   useAuthStore,
   ChatDrawer,
   useChatUnread,
+  ImageLightbox,
 } from "@mythfood/frontend-shared";
 import {
   dispatchApi,
@@ -321,6 +322,8 @@ export default function DeliveryPage() {
   // Bằng chứng giao hàng: hộp thoại bắt buộc chụp ảnh món ăn lúc giao cho khách
   // trước khi xác nhận giao thành công (để đối chiếu khi khách khiếu nại).
   const [proofOpen, setProofOpen] = useState(false);
+  /** URL ảnh xác nhận giao hàng đang được xem lớn (sau khi đã giao thành công). */
+  const [proofZoomUrl, setProofZoomUrl] = useState("");
 
   async function doCancel(reason: string) {
     if (!dispatch?.id) return;
@@ -442,14 +445,22 @@ export default function DeliveryPage() {
                 <p className="text-xs font-semibold text-gray-500 uppercase mb-2">
                   📷 Ảnh xác nhận giao hàng
                 </p>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={order.deliveryProofPhotoUrl}
-                  alt="Ảnh xác nhận giao hàng"
-                  className="w-full max-h-52 object-cover rounded-xl border border-gray-200"
-                />
+                <button
+                  type="button"
+                  onClick={() => setProofZoomUrl(order.deliveryProofPhotoUrl || "")}
+                  title="Bấm để xem lớn"
+                  className="block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={order.deliveryProofPhotoUrl}
+                    alt="Ảnh xác nhận giao hàng"
+                    className="mx-auto w-full max-h-[26rem] object-contain transition hover:opacity-95"
+                  />
+                </button>
                 <p className="text-[11px] text-gray-400 mt-2">
-                  Ảnh món ăn lúc giao cho khách đã được lưu làm bằng chứng.
+                  Ảnh món ăn lúc giao cho khách đã được lưu làm bằng chứng. Bấm
+                  vào ảnh để xem kích thước lớn.
                 </p>
               </div>
             )}
@@ -1111,6 +1122,18 @@ export default function DeliveryPage() {
         myUserId={user?.id}
         counterpartName={customerInfo?.fullName || "Khách hàng"}
         counterpartAvatar={customerInfo?.avatar}
+      />
+
+      <ImageLightbox
+        item={
+          proofZoomUrl
+            ? {
+                url: proofZoomUrl,
+                label: "Ảnh xác nhận giao hàng của tài xế",
+              }
+            : null
+        }
+        onClose={() => setProofZoomUrl("")}
       />
     </div>
   );

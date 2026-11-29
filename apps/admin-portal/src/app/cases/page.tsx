@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { resolutionApi, walletApi, orderApi } from "@mythfood/api-client";
 import type { CaseAiListSummary } from "@mythfood/api-client";
-import { useAuthStore } from "@mythfood/frontend-shared";
+import { useAuthStore, ImageLightbox } from "@mythfood/frontend-shared";
 import AdminShell from "../../components/AdminShell";
 import CaseAiAssistant from "../../components/CaseAiAssistant";
 
@@ -329,6 +329,11 @@ export default function AdminCasesPage() {
   const [casePenalties, setCasePenalties] = useState<any[]>([]);
   /** Ảnh tài xế chụp món ăn lúc giao (bằng chứng hệ thống của đơn). */
   const [deliveryProofUrl, setDeliveryProofUrl] = useState("");
+  /** Ảnh bằng chứng đang xem lớn (bấm vào thumbnail để mở). */
+  const [zoomItem, setZoomItem] = useState<{
+    url: string;
+    label: string;
+  } | null>(null);
   /** Đơn của vụ việc — hiển thị món đã đặt để admin đối chiếu ảnh. */
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   /** Chống race: đóng drawer khi request chi tiết còn đang chạy. */
@@ -1826,15 +1831,27 @@ export default function AdminCasesPage() {
                         <p className="text-xs font-semibold text-gray-400 uppercase mb-2">
                           📷 Ảnh tài xế chụp lúc giao hàng (bằng chứng hệ thống)
                         </p>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={deliveryProofUrl}
-                          alt="Ảnh xác nhận giao hàng"
-                          className="h-28 w-28 object-cover rounded-lg border border-gray-200"
-                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomItem({
+                              url: deliveryProofUrl,
+                              label: "Ảnh tài xế chụp lúc giao hàng",
+                            })
+                          }
+                          title="Bấm để xem lớn"
+                          className="overflow-hidden rounded-lg border border-gray-200 bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={deliveryProofUrl}
+                            alt="Ảnh xác nhận giao hàng"
+                            className="h-44 w-44 object-contain transition hover:opacity-95 sm:h-52 sm:w-52"
+                          />
+                        </button>
                         <p className="text-[11px] text-gray-400 mt-1">
-                          Đối chiếu với ảnh/lời khai của hai bên trước khi kết
-                          luận.
+                          Bấm ảnh để xem lớn · đối chiếu với ảnh/lời khai của
+                          hai bên trước khi kết luận.
                         </p>
                       </div>
                     )}
@@ -1846,15 +1863,30 @@ export default function AdminCasesPage() {
                         </p>
                         <div className="flex gap-2 flex-wrap">
                           {selected.evidence.map((url: string, i: number) => (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <button
                               key={i}
-                              src={url}
-                              alt={`Bằng chứng ${i + 1}`}
-                              className="h-24 w-24 object-cover rounded-lg border border-gray-200"
-                            />
+                              type="button"
+                              onClick={() =>
+                                setZoomItem({
+                                  url,
+                                  label: `Bằng chứng của người khiếu nại · ảnh ${i + 1}`,
+                                })
+                              }
+                              title="Bấm để xem lớn"
+                              className="overflow-hidden rounded-lg border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt={`Bằng chứng ${i + 1}`}
+                                className="h-32 w-32 object-cover transition hover:opacity-95 sm:h-40 sm:w-40"
+                              />
+                            </button>
                           ))}
                         </div>
+                        <p className="text-[11px] text-gray-400 mt-1">
+                          Bấm ảnh để xem lớn.
+                        </p>
                       </div>
                     )}
 
@@ -1873,18 +1905,35 @@ export default function AdminCasesPage() {
                           </p>
                         )}
                         {selected.respondentEvidence?.length > 0 && (
-                          <div className="flex gap-2 flex-wrap">
-                            {selected.respondentEvidence.map(
-                              (url: string, i: number) => (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  key={i}
-                                  src={url}
-                                  alt={`Phản hồi ${i + 1}`}
-                                  className="h-20 w-20 object-cover rounded-lg border border-gray-200"
-                                />
-                              ),
-                            )}
+                          <div className="space-y-1">
+                            <div className="flex gap-2 flex-wrap">
+                              {selected.respondentEvidence.map(
+                                (url: string, i: number) => (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    onClick={() =>
+                                      setZoomItem({
+                                        url,
+                                        label: `Ảnh phản hồi của bên bị khiếu nại · ảnh ${i + 1}`,
+                                      })
+                                    }
+                                    title="Bấm để xem lớn"
+                                    className="overflow-hidden rounded-lg border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={url}
+                                      alt={`Phản hồi ${i + 1}`}
+                                      className="h-28 w-28 object-cover transition hover:opacity-95 sm:h-32 sm:w-32"
+                                    />
+                                  </button>
+                                ),
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-400">
+                              Bấm ảnh để xem lớn.
+                            </p>
                           </div>
                         )}
                       </div>
@@ -2800,6 +2849,8 @@ export default function AdminCasesPage() {
           </div>
         )}
       </div>
+
+      <ImageLightbox item={zoomItem} onClose={() => setZoomItem(null)} />
     </AdminShell>
   );
 }

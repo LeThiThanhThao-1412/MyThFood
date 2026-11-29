@@ -10,7 +10,11 @@ import {
   driverApi,
   consumerApi,
 } from "@mythfood/api-client";
-import { useAuthStore, canAccessApp } from "@mythfood/frontend-shared";
+import {
+  useAuthStore,
+  canAccessApp,
+  ImageLightbox,
+} from "@mythfood/frontend-shared";
 import MerchantShell from "@/components/MerchantShell";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -151,6 +155,11 @@ export default function ComplaintsPage() {
   const [linkedOrder, setLinkedOrder] = useState<any>(null);
   const [partyNames, setPartyNames] = useState<Record<string, string>>({});
   const [selectedCase, setSelectedCase] = useState<any>(null);
+  /** Ảnh bằng chứng đang xem lớn (bấm vào thumbnail để mở). */
+  const [zoomItem, setZoomItem] = useState<{
+    url: string;
+    label: string;
+  } | null>(null);
   const [casePenalties, setCasePenalties] = useState<any[]>([]);
 
   useEffect(() => {
@@ -790,15 +799,30 @@ export default function ComplaintsPage() {
                 </p>
                 <div className="flex gap-2 flex-wrap">
                   {selectedCase.evidence.map((url: string, i: number) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <button
                       key={i}
-                      src={url}
-                      alt="Bằng chứng"
-                      className="h-20 w-20 object-cover rounded-lg border border-gray-200"
-                    />
+                      type="button"
+                      onClick={() =>
+                        setZoomItem({
+                          url,
+                          label: `Bằng chứng của bên khiếu nại · ảnh ${i + 1}`,
+                        })
+                      }
+                      title="Bấm để xem lớn"
+                      className="overflow-hidden rounded-lg border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Bằng chứng ${i + 1}`}
+                        className="h-28 w-28 object-cover transition hover:opacity-90"
+                      />
+                    </button>
                   ))}
                 </div>
+                <p className="text-[11px] text-gray-400">
+                  Bấm vào ảnh để xem kích thước lớn.
+                </p>
               </div>
             )}
             {selectedCase.respondentEvidence?.length > 0 && (
@@ -809,16 +833,31 @@ export default function ComplaintsPage() {
                 <div className="flex gap-2 flex-wrap">
                   {selectedCase.respondentEvidence.map(
                     (url: string, i: number) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <button
                         key={i}
-                        src={url}
-                        alt="Ảnh minh chứng"
-                        className="h-20 w-20 object-cover rounded-lg border border-gray-200"
-                      />
+                        type="button"
+                        onClick={() =>
+                          setZoomItem({
+                            url,
+                            label: `Ảnh minh chứng của bên bị khiếu nại · ảnh ${i + 1}`,
+                          })
+                        }
+                        title="Bấm để xem lớn"
+                        className="overflow-hidden rounded-lg border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Ảnh minh chứng ${i + 1}`}
+                          className="h-28 w-28 object-cover transition hover:opacity-90"
+                        />
+                      </button>
                     ),
                   )}
                 </div>
+                <p className="text-[11px] text-gray-400">
+                  Bấm vào ảnh để xem kích thước lớn.
+                </p>
               </div>
             )}
             {selectedCase.respondentResponse && (
@@ -935,13 +974,25 @@ export default function ComplaintsPage() {
                       {respondEvidence.length > 0 && (
                         <div className="flex gap-2 flex-wrap">
                           {respondEvidence.map((url, i) => (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <button
                               key={i}
-                              src={url}
-                              alt="Bằng chứng"
-                              className="h-16 w-16 object-cover rounded-lg border border-gray-200"
-                            />
+                              type="button"
+                              onClick={() =>
+                                setZoomItem({
+                                  url,
+                                  label: `Ảnh phản hồi của bạn · ảnh ${i + 1}`,
+                                })
+                              }
+                              title="Bấm để xem lớn"
+                              className="overflow-hidden rounded-lg border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt={`Bằng chứng ${i + 1}`}
+                                className="h-24 w-24 object-cover transition hover:opacity-90"
+                              />
+                            </button>
                           ))}
                         </div>
                       )}
@@ -1030,7 +1081,7 @@ export default function ComplaintsPage() {
                           <img
                             src={url}
                             alt="Ảnh minh chứng"
-                            className="h-16 w-16 object-cover rounded-lg border border-gray-200"
+                            className="h-24 w-24 object-cover rounded-lg border border-gray-200"
                           />
                         </button>
                       ))}
@@ -1050,6 +1101,8 @@ export default function ComplaintsPage() {
           </div>
         </div>
       )}
+
+      <ImageLightbox item={zoomItem} onClose={() => setZoomItem(null)} />
     </MerchantShell>
   );
 }

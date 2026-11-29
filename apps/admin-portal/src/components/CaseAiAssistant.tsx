@@ -21,9 +21,9 @@ import type {
 import { formatDateTime, formatVnd } from "../lib/format";
 
 const VERDICT_LABEL: Record<string, string> = {
-  VALID: "✅ Có căn cứ",
-  INVALID: "❌ Không có căn cứ",
-  INCONCLUSIVE: "❓ Chưa đủ căn cứ",
+  VALID: "✅ Khiếu nại/tố cáo CÓ căn cứ",
+  INVALID: "❌ Khiếu nại/tố cáo KHÔNG có căn cứ",
+  INCONCLUSIVE: "❓ CHƯA ĐỦ căn cứ để kết luận",
 };
 
 const VERDICT_TONE: Record<string, string> = {
@@ -41,6 +41,7 @@ const FAULT_LABEL: Record<string, string> = {
 };
 
 const ACTION_LABEL: Record<string, string> = {
+  NO_ACTION: "🚫 Không xử phạt",
   WARNING: "⚠️ Cảnh cáo",
   FINE: "💰 Phạt tiền",
   COMPENSATION: "🤝 Bồi thường",
@@ -81,15 +82,15 @@ const INVENTORY_VERDICT_LABEL: Record<string, string> = {
 
 /** Code có tự duyệt/tự bác được không — admin biết mức độ tin của kết luận máy. */
 const MATCH_DECISION_LABEL: Record<string, string> = {
-  AUTO_APPROVE: "✅ code tự duyệt",
-  AUTO_REJECT: "❌ code tự bác",
-  NEEDS_REVIEW: "👀 cần admin xem",
+  AUTO_APPROVE: "✅ Máy chấm: tự duyệt được",
+  AUTO_REJECT: "❌ Máy chấm: tự bác được",
+  NEEDS_REVIEW: "👀 Máy chấm: cần admin xem",
 };
 
 const IMAGE_SUPPORT_LABEL: Record<string, string> = {
-  SUPPORTS: "✅ Ủng hộ khiếu nại",
-  CONTRADICTS: "⚠️ Mâu thuẫn với khiếu nại",
-  NEUTRAL: "➖ Chưa kết luận được",
+  SUPPORTS: "✅ Ảnh ủng hộ lời trình bày",
+  CONTRADICTS: "⚠️ Ảnh ngược lời trình bày",
+  NEUTRAL: "➖ Ảnh chưa kết luận được",
   NO_IMAGE: "— Không có ảnh",
 };
 
@@ -118,6 +119,194 @@ const IMAGE_READ_TONE: Partial<Record<AiImageReadStatus, string>> = {
   VISION_DISABLED: "bg-orange-50 border-orange-200 text-orange-800",
   VISION_ERROR: "bg-orange-50 border-orange-200 text-orange-800",
 };
+
+/** Mức đóng góp của một phát hiện chi tiết. */
+const FINDING_WEIGHT_LABEL: Record<string, string> = {
+  STRONG: "Bằng chứng mạnh",
+  MEDIUM: "Bằng chứng vừa",
+  WEAK: "Bằng chứng yếu",
+};
+
+const FINDING_WEIGHT_TONE: Record<string, string> = {
+  STRONG: "bg-emerald-100 text-emerald-700",
+  MEDIUM: "bg-amber-100 text-amber-700",
+  WEAK: "bg-gray-100 text-gray-600",
+};
+
+/** Trạng thái một nguồn dữ liệu trong `sourceAssessment`. */
+const SOURCE_STATUS_LABEL: Record<string, string> = {
+  USED: "đã dùng",
+  MISSING: "thiếu",
+  CONTRADICTS: "mâu thuẫn",
+  NOT_RELEVANT: "không liên quan",
+};
+
+/** Trạng thái vụ việc backend trả sau khi duyệt — trước đây panel in thẳng enum. */
+const CASE_STATUS_LABEL: Record<string, string> = {
+  OPEN: "Đang mở",
+  UNDER_REVIEW: "Đang xem xét",
+  WAITING_EVIDENCE: "Chờ bổ sung bằng chứng",
+  RESOLVED: "Đã xử lý",
+  REJECTED: "Đã bác",
+  WITHDRAWN: "Đã rút",
+  ESCALATED: "Đã chuyển cấp",
+  CLOSED: "Đã đóng",
+};
+
+/** Mức ẩn danh PII đang bật (`AI_PII_MODE`). */
+const PII_MODE_LABEL: Record<string, string> = {
+  off: "tắt",
+  shadow: "chỉ ghi nhận, chưa ẩn",
+  enforce: "đang ẩn",
+};
+
+/**
+ * Mã nguồn dữ liệu (D1..D19) → tên ngắn tiếng Việt.
+ *
+ * AI được dặn trích mã nguồn (D1, D15...) để truy vết, nhưng admin đọc "D15"
+ * thì không biết đó là dữ liệu gì. Panel thay mã bằng tên ngắn ngay trong câu,
+ * vẫn giữ mã trong ngoặc để đối chiếu được với mục "Nguồn dữ liệu".
+ */
+const SOURCE_NAME: Record<string, string> = {
+  D1: "chi tiết đơn hàng",
+  D2: "tiến trình trạng thái đơn",
+  D3: "chuyến điều phối",
+  D4: "vết GPS tài xế",
+  D5: "đánh giá của khách cho đơn",
+  D6: "giao dịch thanh toán",
+  D7: "chat khách ↔ tài xế",
+  D8: "lịch sử ví các bên",
+  D9: "lịch sử đơn của khách",
+  D10: "lịch sử đơn của tài xế",
+  D11: "hồ sơ công khai của tài xế",
+  D12: "hồ sơ nhà hàng",
+  D13: "hồ sơ khách hàng",
+  D14: "lịch sử khiếu nại trước đó",
+  D15: "thực đơn nhà hàng",
+  D16: "khuyến mãi áp dụng cho đơn",
+  D17: "đánh giá nhà hàng",
+  D18: "đánh giá tài xế",
+  D19: "hồ sơ năng lực tài xế",
+};
+
+/**
+ * Thay mã nguồn trong câu do AI viết bằng tên dễ hiểu.
+ *
+ * Mỗi mã chỉ mở rộng ở lần xuất hiện ĐẦU TIÊN trong cùng một đoạn — câu nhắc
+ * lại mã đó vẫn ngắn, không bị lặp phần giải thích.
+ */
+function humanizeSources(text: string): string {
+  if (!text) return text;
+  const explained = new Set<string>();
+  return text.replace(/\bD(\d{1,2})\b/g, (code) => {
+    const name = SOURCE_NAME[code];
+    if (!name) return code;
+    if (explained.has(code)) return code;
+    explained.add(code);
+    return `${name} (${code})`;
+  });
+}
+
+/** Độ tự tin 0–100 → mức bằng chữ, để admin khỏi phải tự đoán ngưỡng. */
+function confidenceLevel(value: number): string {
+  if (value >= 70) return "cao";
+  if (value >= 40) return "trung bình";
+  return "thấp";
+}
+
+/**
+ * Dòng "D5 · Đánh giá của đơn" (backend dựng) → "Đánh giá của đơn (D5)".
+ *
+ * Danh sách nguồn ở mục cảnh báo / thông số kỹ thuật được backend trả dưới dạng
+ * `mã · tên`; đảo lại để admin đọc được nội dung trước, mã chỉ để tra cứu.
+ */
+function humanizeSourceLine(line: string): string {
+  const match = /^(D\d{1,2})\s*·\s*(.+)$/.exec(line);
+  return match ? `${match[2]} (${match[1]})` : line;
+}
+
+/**
+ * Bản sao gợi ý với mọi câu do AI viết đã mở rộng mã nguồn.
+ *
+ * Chỉ đụng tới các trường văn bản tự do; enum/URL/số liệu giữ nguyên để phần
+ * hiển thị và luồng duyệt không bị ảnh hưởng.
+ */
+function humanizeSuggestion(suggestion: CaseAiSuggestion): CaseAiSuggestion {
+  const text = humanizeSources;
+  return {
+    ...suggestion,
+    summary: text(suggestion.summary),
+    sideComparison: text(suggestion.sideComparison),
+    keyFindings: (suggestion.keyFindings ?? []).map(text),
+    evidenceGaps: (suggestion.evidenceGaps ?? []).map(text),
+    riskFlags: (suggestion.riskFlags ?? []).map(text),
+    suggestedActions: (suggestion.suggestedActions ?? []).map((action) => ({
+      ...action,
+      reason: text(action.reason),
+    })),
+    suggestedResolutionNote: text(suggestion.suggestedResolutionNote),
+    followUpQuestions: (suggestion.followUpQuestions ?? []).map(text),
+    respondentQuestions: (suggestion.respondentQuestions ?? []).map(text),
+    warnings: (suggestion.warnings ?? []).map(text),
+    // Giữ nguyên `undefined` cho bản phân tích cũ: panel dựa vào việc thiếu
+    // `reporterImages`/`respondentImages` để nhận biết bản ghi chưa có mục ảnh.
+    reporterImages: suggestion.reporterImages
+      ? {
+          ...suggestion.reporterImages,
+          analysis: text(suggestion.reporterImages.analysis ?? ""),
+        }
+      : suggestion.reporterImages,
+    respondentImages: suggestion.respondentImages
+      ? {
+          ...suggestion.respondentImages,
+          analysis: text(suggestion.respondentImages.analysis ?? ""),
+        }
+      : suggestion.respondentImages,
+    deliveryProof: suggestion.deliveryProof
+      ? {
+          ...suggestion.deliveryProof,
+          itemsSeen: suggestion.deliveryProof.itemsSeen
+            ? text(suggestion.deliveryProof.itemsSeen)
+            : suggestion.deliveryProof.itemsSeen,
+          analysis: suggestion.deliveryProof.analysis
+            ? text(suggestion.deliveryProof.analysis)
+            : suggestion.deliveryProof.analysis,
+        }
+      : suggestion.deliveryProof,
+    sourceAssessment: suggestion.sourceAssessment?.map((item) => ({
+      ...item,
+      note: text(item.note),
+    })),
+    detailedFindings: suggestion.detailedFindings?.map((item) => ({
+      ...item,
+      signal: text(item.signal),
+      facts: text(item.facts),
+      interpretation: text(item.interpretation),
+    })),
+    contradictions: suggestion.contradictions?.map((item) => ({
+      ...item,
+      between: text(item.between),
+      detail: text(item.detail),
+    })),
+    timelineHighlights: suggestion.timelineHighlights?.map((item) => ({
+      ...item,
+      event: text(item.event),
+    })),
+    whatWouldChangeVerdict: suggestion.whatWouldChangeVerdict?.map((item) => ({
+      ...item,
+      missingData: text(item.missingData),
+    })),
+    imageMatch: suggestion.imageMatch?.map((item) => ({
+      ...item,
+      reason: text(item.reason),
+      missingText: text(item.missingText),
+      extraText: text(item.extraText),
+      wrongItemsText: item.wrongItemsText
+        ? text(item.wrongItemsText)
+        : item.wrongItemsText,
+    })),
+  };
+}
 
 /** AI chạy nền khi khiếu nại được tạo — chờ bao lâu thì ngừng hỏi lại. */
 const POLL_INTERVAL_MS = 8000;
@@ -406,7 +595,9 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
           {outcome.applied ? "✅ " : "ℹ️ "}
           {outcome.summary}
           {outcome.caseStatus
-            ? ` · Trạng thái vụ việc: ${outcome.caseStatus}`
+            ? ` · Trạng thái vụ việc: ${
+                CASE_STATUS_LABEL[outcome.caseStatus] ?? outcome.caseStatus
+              }`
             : ""}
           {outcome.evidenceRequestedFrom.length > 0
             ? ` · Đã yêu cầu bổ sung: ${outcome.evidenceRequestedFrom
@@ -527,7 +718,7 @@ function AnalysisCard({
   const [copiedQuestion, setCopiedQuestion] = useState<string | null>(null);
   /** Ảnh đang xem lớn — không cần thư viện lightbox cho một panel nội bộ. */
   const [zoom, setZoom] = useState<{ url: string; label: string } | null>(null);
-  const suggestion: CaseAiSuggestion = record.suggestion;
+  const suggestion: CaseAiSuggestion = humanizeSuggestion(record.suggestion);
   const review = record.review;
   const confidence = Math.round((Number(suggestion.confidence) || 0) * 100);
   const lowConfidence =
@@ -616,12 +807,12 @@ function AnalysisCard({
         "bg-amber-50 border-amber-200 text-amber-800",
       text: [
         IMAGE_READ_TITLE[diagnostics.status] ?? "Chưa đọc được ảnh bằng chứng",
-        `${diagnostics.attached} ảnh đã gửi · model đọc được ${diagnostics.analyzed}`,
-        diagnostics.detail,
-        diagnostics.hint,
+        `Đã gửi ${diagnostics.attached} ảnh, AI đọc được ${diagnostics.analyzed} ảnh.`,
+        diagnostics.detail ? `Lỗi kỹ thuật (${diagnostics.detail}).` : "",
+        diagnostics.hint ? `Cách xử lý: ${diagnostics.hint}` : "",
       ]
         .filter(Boolean)
-        .join(" · "),
+        .join(" "),
       retry:
         diagnostics.status === "VISION_OVERLOADED" ||
         diagnostics.status === "VISION_ERROR",
@@ -704,6 +895,7 @@ function AnalysisCard({
       tone: "bg-gray-50 border-gray-200 text-gray-600",
       text: `Thiếu ${suggestion.sourcesMissing.length} nguồn dữ liệu: ${suggestion.sourcesMissing
         .slice(0, 3)
+        .map(humanizeSourceLine)
         .join("; ")}${suggestion.sourcesMissing.length > 3 ? "…" : ""}`,
     });
   }
@@ -745,7 +937,7 @@ function AnalysisCard({
               </b>
             </Chip>
             <Chip tone="bg-white/70 text-gray-700">
-              Độ tự tin <b>{confidence}%</b>
+              AI tự tin <b>{confidence}%</b> · {confidenceLevel(confidence)}
             </Chip>
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/70">
@@ -760,6 +952,11 @@ function AnalysisCard({
               style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
             />
           </div>
+          <p className="mt-1 text-[10.5px] leading-snug text-gray-600">
+            Cách đọc: <b>≥ 70%</b> là đủ chắc để đề xuất xử phạt ·{" "}
+            <b>40–69%</b> nên đối chiếu ảnh/dữ liệu trước khi duyệt ·{" "}
+            <b>&lt; 40%</b> chỉ nên coi là gợi ý.
+          </p>
           {suggestion.summary && (
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-700">
               <span className="font-semibold">Vì sao AI kết luận vậy:</span>{" "}
@@ -820,7 +1017,7 @@ function AnalysisCard({
           title="Ảnh AI đã đọc"
           hint={
             suggestion.imagesAnalyzed > 0
-              ? `${suggestion.imagesAnalyzed} ảnh đã gửi model`
+              ? `AI đã đọc ${suggestion.imagesAnalyzed} ảnh`
               : undefined
           }
         >
@@ -852,8 +1049,8 @@ function AnalysisCard({
                         }
                       >
                         {suggestion.deliveryProof.analyzed
-                          ? "AI đã đọc"
-                          : "chưa gửi được AI"}
+                          ? "AI đã đọc ảnh"
+                          : "AI chưa đọc ảnh này"}
                       </Chip>
                       {suggestion.deliveryProof.analyzed &&
                         suggestion.deliveryProof.matchesOrder && (
@@ -949,17 +1146,24 @@ function AnalysisCard({
         )}
 
         {suggestion.evidenceWeight && (
-          <div>
-            <div className="flex items-center justify-between text-[11px] text-gray-500">
-              <span className="font-semibold uppercase tracking-wide">
+          <div className="rounded-lg border border-gray-100 bg-gray-50/70 px-2 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">
                 Độ mạnh bằng chứng
               </span>
-              <span>
-                khách quan {suggestion.evidenceWeight.objective}% · lời khai{" "}
-                {suggestion.evidenceWeight.testimony}%
-              </span>
+              <Chip
+                tone={
+                  suggestion.evidenceWeight.objective >= 50
+                    ? "bg-green-100 text-green-700"
+                    : "bg-amber-100 text-amber-700"
+                }
+              >
+                {suggestion.evidenceWeight.objective >= 50
+                  ? "đủ căn cứ kết luận"
+                  : "chưa đủ căn cứ"}
+              </Chip>
             </div>
-            <div className="flex h-1.5 overflow-hidden rounded-full bg-gray-100">
+            <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-white">
               <div
                 className="bg-emerald-500"
                 style={{ width: `${suggestion.evidenceWeight.images}%` }}
@@ -976,13 +1180,35 @@ function AnalysisCard({
                 title={`Lời khai ${suggestion.evidenceWeight.testimony}%`}
               />
             </div>
-            <p className="mt-0.5 text-[10px] text-gray-500">
-              Ảnh {suggestion.evidenceWeight.images}% · Dữ liệu hệ thống{" "}
-              {suggestion.evidenceWeight.system}% · Lời khai{" "}
-              {suggestion.evidenceWeight.testimony}% —{" "}
+            <div className="mt-1 space-y-0.5 text-[11px] text-gray-700">
+              <p className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                  Ảnh (ảnh giao hàng + ảnh hai bên)
+                </span>
+                <b>{Math.round(suggestion.evidenceWeight.images)}%</b>
+              </p>
+              <p className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-500" />
+                  Dữ liệu hệ thống (đơn, GPS, mốc thời gian, tiền)
+                </span>
+                <b>{Math.round(suggestion.evidenceWeight.system)}%</b>
+              </p>
+              <p className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-gray-300" />
+                  Lời khai hai bên (không tính là bằng chứng khách quan)
+                </span>
+                <b>{Math.round(suggestion.evidenceWeight.testimony)}%</b>
+              </p>
+            </div>
+            <p className="mt-1 text-[10.5px] leading-snug text-gray-500">
+              Ảnh + dữ liệu hệ thống ={" "}
+              <b>{Math.round(suggestion.evidenceWeight.objective)}%</b>{" "}
               {suggestion.evidenceWeight.objective >= 50
-                ? "đủ căn cứ kết luận (ảnh + hệ thống ≥ 50%)"
-                : "còn thiếu bằng chứng khách quan"}
+                ? "→ đủ căn cứ kết luận (ngưỡng 50%)."
+                : "→ chưa đủ căn cứ (cần ≥ 50%), nên bổ sung bằng chứng trước khi duyệt."}
             </p>
           </div>
         )}
@@ -1015,26 +1241,40 @@ function AnalysisCard({
       {/* ❹ VIỆC ADMIN NÊN LÀM — hình phạt đề xuất + yêu cầu bổ sung, đặt NGAY
           TRƯỚC nút duyệt vì đây chính là thứ được áp dụng khi bấm duyệt. */}
       <Section step={4} icon="🛠️" title="Việc admin nên làm">
-        {(suggestion.suggestedActions ?? []).length > 0 && (
-          <div className="space-y-1">
-            {suggestion.suggestedActions.map((action, index) => (
-              <p
-                key={index}
-                className="rounded-lg bg-indigo-50/60 px-2 py-1 text-[12px] leading-relaxed text-gray-700"
-              >
+        {(suggestion.suggestedActions ?? []).length > 0 &&
+          suggestion.suggestedActions.map((action, index) => (
+            <div
+              key={index}
+              className="space-y-0.5 rounded-lg bg-indigo-50/60 px-2 py-1 text-[12px] leading-relaxed text-gray-700"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-semibold">
                   {ACTION_LABEL[action.type] || action.type}
-                </span>{" "}
-                → {TARGET_LABEL[action.targetType] || action.targetType}
-                {action.amount ? ` · ${formatVnd(action.amount)}` : ""}
-                {action.durationDays ? ` · ${action.durationDays} ngày` : ""}
-                <span className="text-[11px] text-gray-500">
-                  {" "}
-                  — {action.reason}
                 </span>
+                <span className="text-gray-400">áp dụng cho</span>
+                <Chip tone="bg-white text-gray-700">
+                  {TARGET_LABEL[action.targetType] || action.targetType}
+                </Chip>
+                {action.amount ? (
+                  <Chip tone="bg-amber-100 text-amber-700">
+                    {formatVnd(action.amount)}
+                  </Chip>
+                ) : null}
+                {action.durationDays ? (
+                  <Chip tone="bg-gray-100 text-gray-600">
+                    {action.durationDays} ngày
+                  </Chip>
+                ) : null}
+              </div>
+              <p className="text-[11px] text-gray-500">
+                Lý do: {action.reason}
               </p>
-            ))}
-          </div>
+            </div>
+          ))}
+        {(suggestion.suggestedActions ?? []).length === 0 && (
+          <p className="rounded-lg bg-gray-50 px-2 py-1 text-[11.5px] text-gray-500">
+            AI chưa đề xuất hình phạt/khắc phục nào cho vụ việc này.
+          </p>
         )}
 
         {(suggestion.followUpQuestions.length > 0 ||
@@ -1071,16 +1311,39 @@ function AnalysisCard({
                 {suggestion.detailedFindings!.map((finding, index) => (
                   <div
                     key={`finding-${index}`}
-                    className="rounded-lg border border-gray-100 bg-gray-50 px-2 py-1"
+                    className="space-y-0.5 rounded-lg border border-gray-100 bg-gray-50 px-2 py-1"
                   >
-                    <p>
-                      <b>{finding.signal}</b>{" "}
-                      <span className="text-[10px] text-gray-400">
-                        [{finding.source} · {finding.weight}]
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11.5px] font-semibold text-gray-700">
+                        {finding.signal}
                       </span>
+                      <Chip
+                        tone={
+                          FINDING_WEIGHT_TONE[finding.weight] ??
+                          "bg-gray-100 text-gray-600"
+                        }
+                      >
+                        {FINDING_WEIGHT_LABEL[finding.weight] ?? finding.weight}
+                      </Chip>
+                    </div>
+                    <p>
+                      <span className="text-[10px] font-semibold uppercase text-gray-400">
+                        Dữ kiện:{" "}
+                      </span>
+                      {finding.facts}
                     </p>
-                    <p>{finding.facts}</p>
-                    <p className="text-gray-500">{finding.interpretation}</p>
+                    <p className="text-gray-600">
+                      <span className="text-[10px] font-semibold uppercase text-gray-400">
+                        Ý nghĩa:{" "}
+                      </span>
+                      {finding.interpretation}
+                    </p>
+                    <p className="text-[10px] text-gray-400">
+                      Nguồn:{" "}
+                      {SOURCE_NAME[finding.source]
+                        ? `${SOURCE_NAME[finding.source]} (${finding.source})`
+                        : finding.source}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -1107,7 +1370,8 @@ function AnalysisCard({
                 <ul className="list-disc pl-4">
                   {suggestion.whatWouldChangeVerdict!.map((item, index) => (
                     <li key={`change-${index}`}>
-                      {item.missingData} → {item.couldChangeTo}
+                      Nếu có <b>{item.missingData}</b> → có thể đổi thành:{" "}
+                      <b>{VERDICT_LABEL[item.couldChangeTo] ?? item.couldChangeTo}</b>
                     </li>
                   ))}
                 </ul>
@@ -1121,7 +1385,10 @@ function AnalysisCard({
                 <ul className="list-disc pl-4">
                   {suggestion.timelineHighlights!.map((item, index) => (
                     <li key={`time-${index}`}>
-                      {formatDateTime(item.at)} · [{item.source}] {item.event}
+                      <span className="text-gray-400">
+                        {formatDateTime(item.at)}
+                      </span>{" "}
+                      · {SOURCE_NAME[item.source] ?? item.source} — {item.event}
                     </li>
                   ))}
                 </ul>
@@ -1135,7 +1402,22 @@ function AnalysisCard({
                 <ul className="list-disc pl-4">
                   {suggestion.sourceAssessment!.map((item, index) => (
                     <li key={`source-${index}`}>
-                      <b>{item.sourceId}</b> · {item.status}: {item.note}
+                      <b>{SOURCE_NAME[item.sourceId] ?? item.sourceId}</b>{" "}
+                      <span className="text-gray-400">({item.sourceId})</span> ·{" "}
+                      <span
+                        className={
+                          item.status === "USED"
+                            ? "text-green-600"
+                            : item.status === "CONTRADICTS"
+                              ? "text-amber-600"
+                              : item.status === "MISSING"
+                                ? "text-red-600"
+                                : "text-gray-400"
+                        }
+                      >
+                        {SOURCE_STATUS_LABEL[item.status] ?? item.status}
+                      </span>
+                      : {item.note}
                     </li>
                   ))}
                 </ul>
@@ -1170,10 +1452,10 @@ function AnalysisCard({
           {context?.imagesAvailable && (
             <p>
               <span className="font-semibold text-indigo-600">Ảnh có sẵn:</span>{" "}
-              proof {context.imagesAvailable.deliveryProof ?? 0} · món{" "}
-              {context.imagesAvailable.menuReference ?? 0} · khách{" "}
-              {context.imagesAvailable.reporter ?? 0} · quán{" "}
-              {context.imagesAvailable.respondent ?? 0} · review{" "}
+              ảnh giao hàng {context.imagesAvailable.deliveryProof ?? 0} · ảnh
+              chuẩn món {context.imagesAvailable.menuReference ?? 0} · ảnh khách
+              gửi {context.imagesAvailable.reporter ?? 0} · ảnh quán gửi{" "}
+              {context.imagesAvailable.respondent ?? 0} · ảnh đánh giá{" "}
               {context.imagesAvailable.review ?? 0}
               {context.imagesAttached === 0
                 ? " (chưa tải — bấm “Xem ngữ cảnh”/“Phân tích lại” để gửi cho AI)"
@@ -1190,10 +1472,10 @@ function AnalysisCard({
           {context?.imagePlan && (
             <p>
               <span className="font-semibold text-indigo-600">Ảnh đã gửi:</span>{" "}
-              proof {context.imagePlan.deliveryProof ?? 0} · món{" "}
-              {context.imagePlan.menuReference ?? 0} · khách{" "}
-              {context.imagePlan.reporter ?? 0} · quán{" "}
-              {context.imagePlan.respondent ?? 0} · review{" "}
+              ảnh giao hàng {context.imagePlan.deliveryProof ?? 0} · ảnh chuẩn món{" "}
+              {context.imagePlan.menuReference ?? 0} · ảnh khách gửi{" "}
+              {context.imagePlan.reporter ?? 0} · ảnh quán gửi{" "}
+              {context.imagePlan.respondent ?? 0} · ảnh đánh giá{" "}
               {context.imagePlan.review ?? 0}
             </p>
           )}
@@ -1207,8 +1489,9 @@ function AnalysisCard({
           {context?.pii && (
             <p>
               <span className="font-semibold text-indigo-600">Ẩn danh:</span>{" "}
-              {context.pii.redactedFields} trường PII · mode {context.pii.mode}{" "}
-              · {context.pii.pseudonymizedIds} ID giả danh
+              {context.pii.redactedFields} trường thông tin cá nhân đã che · chế
+              độ {PII_MODE_LABEL[context.pii.mode] ?? context.pii.mode} ·{" "}
+              {context.pii.pseudonymizedIds} ID đã thay bằng mã giả
             </p>
           )}
           {context?.contextStats && (
@@ -1220,11 +1503,14 @@ function AnalysisCard({
           )}
           <p>
             <span className="font-semibold text-green-600">Đã dùng:</span>{" "}
-            {(suggestion.sourcesUsed ?? []).join("; ") || "—"}
+            {(suggestion.sourcesUsed ?? []).map(humanizeSourceLine).join("; ") ||
+              "—"}
           </p>
           <p>
             <span className="font-semibold text-red-500">Còn thiếu:</span>{" "}
-            {(suggestion.sourcesMissing ?? []).join("; ") || "—"}
+            {(suggestion.sourcesMissing ?? [])
+              .map(humanizeSourceLine)
+              .join("; ") || "—"}
           </p>
           {(suggestion.warnings ?? []).length > 0 && (
             <p>
@@ -1379,13 +1665,13 @@ function EvidenceThumb({
   onZoom?: () => void;
 }) {
   const shell =
-    "relative block h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-gray-200";
+    "relative block h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-gray-200";
   const content = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={label} className="h-14 w-14 object-cover" />
+      <img src={url} alt={label} className="h-24 w-24 object-cover" />
       {note && (
-        <span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[9px] leading-tight text-white">
+        <span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[10px] leading-tight text-white">
           {note}
         </span>
       )}
@@ -1439,7 +1725,7 @@ function Lightbox({
       <img
         src={item.url}
         alt={item.label}
-        className="max-h-[80vh] max-w-full rounded-lg object-contain"
+        className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain"
       />
       <p className="max-w-full break-all text-center text-[11px] text-white/85">
         {item.label}
@@ -1487,9 +1773,9 @@ function SideImageBlock({
         </Chip>
         <span className="text-[10px] text-gray-500">
           {data.analyzed > 0
-            ? `${data.analyzed}/${data.attached} ảnh đã gửi AI`
+            ? `AI đã đọc ${data.analyzed}/${data.attached} ảnh`
             : data.attached > 0
-              ? `${data.attached} ảnh đã gửi nhưng model chưa đọc`
+              ? `đã gửi ${data.attached} ảnh nhưng AI chưa đọc được ảnh nào`
               : "không có ảnh"}
         </span>
       </div>
@@ -1516,7 +1802,7 @@ function SideImageBlock({
       )}
 
       <p className="mt-0.5 text-[11.5px] leading-relaxed text-gray-700">
-        {data.analysis}
+        {data.analysis || "AI chưa nêu nhận xét cho phần ảnh này."}
       </p>
       {photos.length > 0 && !analyzedUrls && (
         <p className="text-[10px] text-gray-500">
@@ -1596,16 +1882,17 @@ function PairComparisonBlock({
   return (
     <details className="rounded-lg border border-indigo-100 bg-indigo-50/40 px-2 py-1 text-[11.5px] leading-relaxed text-gray-700">
       <summary className="cursor-pointer font-semibold text-indigo-700">
-        🔗 Ghép cặp ảnh thực đơn ↔ ảnh khách chụp
-        {pairComparison ? ` (${readable}/${pairs} cặp đọc được)` : ""}
+        🔗 Ghép cặp ảnh chuẩn món ↔ ảnh khách chụp
+        {pairComparison ? ` (AI đọc được ${readable}/${pairs} cặp)` : ""}
       </summary>
       <div className="mt-1 space-y-1">
         {pairComparison && pairComparison.similarityAvg != null && (
           <p>
-            Điểm giống trung bình: <b>{pairComparison.similarityAvg}%</b>
+            Độ giống trung bình giữa ảnh chuẩn món và ảnh khách chụp:{" "}
+            <b>{pairComparison.similarityAvg}%</b>
             {pairComparison.canOverride
-              ? " · code được phép lật kết luận của AI"
-              : " · chưa đủ rõ để lật kết luận của AI"}
+              ? " — đủ rõ để hệ thống lật kết luận của AI."
+              : " — chưa đủ rõ để lật kết luận của AI."}
           </p>
         )}
         {wrongItems.length > 0 && (
@@ -1645,10 +1932,12 @@ function PairComparisonBlock({
                 {MATCH_DECISION_LABEL[item.decision] ?? item.decision}
               </Chip>
               <span className="text-[10px] text-gray-500">
-                khớp {item.matchedQuantity}/{item.totalQuantity} phần
-                {item.matchScore != null ? ` · điểm ${item.matchScore}%` : ""}
+                đếm được {item.matchedQuantity}/{item.totalQuantity} phần
+                {item.matchScore != null
+                  ? ` · điểm khớp ${item.matchScore}%`
+                  : ""}
                 {item.pairCount != null && item.pairsTotal != null
-                  ? ` · ${item.pairCount}/${item.pairsTotal} cặp`
+                  ? ` · ghép được ${item.pairCount}/${item.pairsTotal} cặp ảnh`
                   : ""}
               </span>
             </div>
@@ -1674,9 +1963,9 @@ function PairComparisonBlock({
           <ul className="list-disc space-y-0.5 pl-4 text-[11px]">
             {details.map((detail) => (
               <li key={detail.orderItemId}>
-                {detail.name}: đặt {detail.orderedQuantity} · thấy{" "}
-                {detail.quantitySeen}
-                {detail.sameDish ? "" : " · khác món"}
+                {detail.name}: đặt {detail.orderedQuantity} phần · AI thấy{" "}
+                {detail.quantitySeen} phần
+                {detail.sameDish ? "" : " · KHÁC món đã đặt"}
                 {detail.similarityPercent != null
                   ? ` · giống ${detail.similarityPercent}%`
                   : ""}
@@ -1697,11 +1986,11 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
 
   return (
     <div className="bg-white rounded-lg border border-gray-100 p-2 space-y-1 max-h-64 overflow-y-auto">
-      <p className="text-[11px] font-semibold text-gray-400 uppercase">
-        Nguồn dữ liệu ({available}/{sources.length} khả dụng ·{" "}
+      <p className="text-[11px] font-semibold uppercase text-gray-400">
+        Nguồn dữ liệu AI đã nhận ({available}/{sources.length} dùng được ·{" "}
         {context.imagesAttached} ảnh đã gửi
         {context.imagesAvailable
-          ? ` · khách ${context.imagesAvailable.reporter ?? 0} · quán ${context.imagesAvailable.respondent ?? 0} ảnh có sẵn`
+          ? ` · có sẵn ${context.imagesAvailable.reporter ?? 0} ảnh khách, ${context.imagesAvailable.respondent ?? 0} ảnh quán`
           : ""}
         {critical.length > 0
           ? ` · thiếu ${critical.length} nguồn trọng yếu`
@@ -1715,15 +2004,16 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
             <span
               className={
                 source.available
-                  ? "text-green-600 font-semibold"
+                  ? "font-semibold text-green-600"
                   : isCritical
-                    ? "text-red-600 font-semibold"
+                    ? "font-semibold text-red-600"
                     : "text-gray-400"
               }
             >
               {source.available ? "CÓ" : isCritical ? "THIẾU⚠" : "KHÔNG"}
             </span>{" "}
-            {source.id} · {source.name}
+            {source.name}{" "}
+            <span className="text-gray-400">({source.id})</span>
             {source.detail ? ` — ${source.detail}` : ""}
           </p>
         );

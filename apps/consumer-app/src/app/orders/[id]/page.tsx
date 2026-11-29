@@ -23,6 +23,7 @@ import {
   ChatDrawer,
   useChatUnread,
   deliveryOptionMeta,
+  ImageLightbox,
 } from "@mythfood/frontend-shared";
 import type { RouteInfo } from "@mythfood/frontend-shared";
 import { reorderOrder } from "@/lib/reorder";
@@ -288,6 +289,11 @@ export default function OrderDetailPage() {
   const [complaintEvidence, setComplaintEvidence] = useState<string[]>([]);
   const [complaintBusy, setComplaintBusy] = useState(false);
   const [complaintMsg, setComplaintMsg] = useState("");
+  /** Ảnh bằng chứng đang xem lớn (bấm vào ảnh để mở). */
+  const [zoomItem, setZoomItem] = useState<{
+    url: string;
+    label: string;
+  } | null>(null);
 
   function selectComplaintRespondent(type: "MERCHANT" | "DRIVER") {
     setComplaintRespondentType(type);
@@ -754,14 +760,27 @@ export default function OrderDetailPage() {
             📷 Ảnh xác nhận giao hàng
           </p>
           <p className="text-xs text-gray-500">
-            Tài xế đã chụp ảnh món ăn lúc giao đến tay bạn.
+            Tài xế đã chụp ảnh món ăn lúc giao đến tay bạn. Bấm vào ảnh để xem
+            kích thước lớn.
           </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={order.deliveryProofPhotoUrl}
-            alt="Ảnh xác nhận giao hàng"
-            className="w-full max-h-64 object-cover rounded-xl border border-gray-200"
-          />
+          <button
+            type="button"
+            onClick={() =>
+              setZoomItem({
+                url: order.deliveryProofPhotoUrl,
+                label: "Ảnh xác nhận giao hàng của tài xế",
+              })
+            }
+            title="Bấm để xem lớn"
+            className="block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={order.deliveryProofPhotoUrl}
+              alt="Ảnh xác nhận giao hàng"
+              className="mx-auto max-h-[26rem] w-full object-contain transition hover:opacity-95 sm:max-h-[30rem]"
+            />
+          </button>
         </div>
       )}
 
@@ -779,16 +798,33 @@ export default function OrderDetailPage() {
           </p>
           <p className="text-sm text-gray-500">{deliveryCase.description}</p>
           {deliveryCase.evidence?.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
-              {deliveryCase.evidence.map((url: string, i: number) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={i}
-                  src={url}
-                  alt="Bằng chứng tài xế"
-                  className="h-20 w-20 object-cover rounded-lg border border-gray-200"
-                />
-              ))}
+            <div className="space-y-1">
+              <div className="flex gap-2 flex-wrap">
+                {deliveryCase.evidence.map((url: string, i: number) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() =>
+                      setZoomItem({
+                        url,
+                        label: `Bằng chứng tài xế gửi · ảnh ${i + 1}`,
+                      })
+                    }
+                    title="Bấm để xem lớn"
+                    className="overflow-hidden rounded-xl border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`Bằng chứng tài xế ${i + 1}`}
+                      className="h-32 w-32 object-cover transition hover:opacity-90"
+                    />
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-400">
+                Bấm vào ảnh để xem kích thước lớn.
+              </p>
             </div>
           )}
 
@@ -811,13 +847,25 @@ export default function OrderDetailPage() {
               {respondImages.length > 0 && (
                 <div className="flex gap-2 flex-wrap">
                   {respondImages.map((url, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <button
                       key={i}
-                      src={url}
-                      alt="Phản hồi"
-                      className="h-16 w-16 object-cover rounded-lg border border-gray-200"
-                    />
+                      type="button"
+                      onClick={() =>
+                        setZoomItem({
+                          url,
+                          label: `Ảnh phản hồi của bạn · ảnh ${i + 1}`,
+                        })
+                      }
+                      title="Bấm để xem lớn"
+                      className="overflow-hidden rounded-xl border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Phản hồi ${i + 1}`}
+                        className="h-28 w-28 object-cover transition hover:opacity-90"
+                      />
+                    </button>
                   ))}
                 </div>
               )}
@@ -1483,16 +1531,33 @@ export default function OrderDetailPage() {
               className="text-xs text-gray-500 file:mr-2 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-1.5"
             />
             {complaintEvidence.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
-                {complaintEvidence.map((url, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={i}
-                    src={url}
-                    alt="Bằng chứng"
-                    className="h-16 w-16 object-cover rounded-lg border border-gray-200"
-                  />
-                ))}
+              <div className="space-y-1">
+                <div className="flex gap-2 flex-wrap">
+                  {complaintEvidence.map((url, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() =>
+                        setZoomItem({
+                          url,
+                          label: `Bằng chứng khiếu nại · ảnh ${i + 1}`,
+                        })
+                      }
+                      title="Bấm để xem lớn"
+                      className="overflow-hidden rounded-xl border border-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Bằng chứng ${i + 1}`}
+                        className="h-28 w-28 object-cover transition hover:opacity-90"
+                      />
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-gray-400">
+                  Bấm vào ảnh để xem kích thước lớn.
+                </p>
               </div>
             )}
 
@@ -1514,6 +1579,8 @@ export default function OrderDetailPage() {
           </div>
         </div>
       )}
+
+      <ImageLightbox item={zoomItem} onClose={() => setZoomItem(null)} />
     </ConsumerShell>
   );
 }
