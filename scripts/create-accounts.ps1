@@ -1,5 +1,10 @@
-$ErrorActionPreference = "Continue"
+# Cho phep chay tren bo CSDL khac (vd demo: -IdentityDb mythfood_demo_identity)
+[CmdletBinding()]
+param(
+    [string]$IdentityDb = "mythfood_identity"
+)
 
+$ErrorActionPreference = "Continue"
 $identityUrl = "http://localhost:3001/api/v1"
 $driverUrl = "http://localhost:3007/api/v1"
 
@@ -14,12 +19,12 @@ Write-Host "========================================" -ForegroundColor Cyan
 # ------------------------------------------------------------------
 function Set-AdminRole {
     param([string]$Phone)
-    docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d mythfood_identity -c "UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';" 2>&1 | Out-Null
+    docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d $IdentityDb -c "UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';" 2>&1 | Out-Null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  [OK] ADMIN role set for $Phone" -ForegroundColor Green
     } else {
         Write-Host "  [WARN] Could not set ADMIN role (docker/DB not reachable)." -ForegroundColor Yellow
-        Write-Host "  Fix manually: docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d mythfood_identity -c ""UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';""" -ForegroundColor Yellow
+        Write-Host ("  Fix manually: docker exec -e PGPASSWORD=`$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d " + $IdentityDb + " -c ""UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';""") -ForegroundColor Yellow
     }
 }
 

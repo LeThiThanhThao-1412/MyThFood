@@ -61,3 +61,24 @@ SELECT count(*) FROM penalties WHERE reason LIKE '%?%';
 | `seed-admin-wallet.sql`                   | Nạp 100.000.000 VND vào ví admin (`PLATFORM_DEFAULT` / `PLATFORM`)                                                        |
 | `verify_money_invariants.sql`             | 7 bất biến tiền (số dư = sổ, escrow treo, nợ khấu trừ, …)                                                                 |
 | `db/cleanup-test-users.ps1`               | Dọn user rác (Kong Smoke / CD Smoke, tuỳ chọn seed research) + profile/ví mồ côi; mặc định dry-run, thêm `-Apply` mới xoá |
+| `db/backup-nckh.ps1`                      | Sao lưu 14 CSDL NCKH (`pg_dump -Fc`) + số liệu đối chiếu + `RESTORE.md`                                                   |
+| `db/init-demo-env.ps1`                    | Sinh `.env.demo` (TAG pin, `DB_NAME_<SVC>=mythfood_demo_<svc>`)                                                           |
+| `db/create-demo-dbs.ps1`                  | Tạo 14 CSDL demo rỗng: clone schema từ NCKH (chỉ đọc) + seed `delivery_option_configs`                                    |
+| `db/use-db.ps1`                           | `-Mode status\|demo\|nckh` — chuyển backend giữa hai bộ CSDL bằng 1 lệnh (không tham số = `status`, chỉ xem)              |
+| `db/seed-demo.ps1`                        | Seed bộ demo qua API: tài khoản test + admin (ví 100 triệu) + nhà hàng/tài xế mẫu                                         |
+
+## Hai bộ dữ liệu NCKH / DEMO
+
+Quy trình đầy đủ: [`docs/DB_DEMO.md`](../docs/DB_DEMO.md).
+
+```powershell
+.\scripts\db\backup-nckh.ps1          # 0. sao lưu NCKH
+.\scripts\db\init-demo-env.ps1        # 1. sinh .env.demo
+.\scripts\db\create-demo-dbs.ps1      # 2. tạo 14 CSDL demo rỗng
+.\scripts\db\use-db.ps1 -Mode demo    # 3. chạy trên demo
+.\scripts\db\seed-demo.ps1            # 3b. (tuỳ chọn) tài khoản demo
+.\scripts\db\use-db.ps1 -Mode nckh    # 4. quay về NCKH
+```
+
+Các script cũ nhận thêm `-IdentityDb` / `-WalletDb` (mặc định vẫn là `mythfood_*`),
+`wait-ready.ps1` nhận thêm `-DbEnv nckh|demo`.

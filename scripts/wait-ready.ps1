@@ -17,7 +17,10 @@
 param(
     [int]$DeadlineMinutes = 10,
     [switch]$SkipSmoke,
-    [datetime]$Since = [datetime]::MinValue
+    [datetime]$Since = [datetime]::MinValue,
+    # 'nckh' -> mythfood_<svc> | 'demo' -> mythfood_demo_<svc> (xem docs/DB_DEMO.md)
+    [ValidateSet('nckh', 'demo')]
+    [string]$DbEnv = 'nckh'
 )
 
 # Xem ghi chú ở harness.ps1: docker ghi cảnh báo ra stderr, không được để
@@ -31,6 +34,7 @@ $protocolDbs = @('consumer', 'merchant', 'order', 'inventory', 'payment', 'drive
                  'dispatch', 'wallet', 'review', 'promotion', 'notification',
                  'resolution', 'chat')
 $allDbs = @('identity') + $protocolDbs   # identity cần cho đăng nhập của k6
+$dbPrefix = if ($DbEnv -eq 'demo') { 'mythfood_demo_' } else { 'mythfood_' }
 
 Write-Host '[Cổng 1] liveness: đợi 17 container healthy...' -ForegroundColor Cyan
 $deadline = (Get-Date).AddMinutes($DeadlineMinutes)
@@ -46,8 +50,8 @@ Write-Host "  ok  $healthy/17 healthy" -ForegroundColor DarkGray
 
 Write-Host '[Cổng 2] readiness: 14 CSDL trả lời...' -ForegroundColor Cyan
 foreach ($db in $allDbs) {
-    $value = (docker exec mythfood-postgres psql -U mythfood -d "mythfood_$db" -tAc 'SELECT 1' | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $value -ne '1') { throw "CSDL mythfood_$db chưa sẵn sàng (nhận '$value')." }
+    $value = (docker exec mythfood-postgres psql -U mythfood -d "$dbPrefix$db" -tAc 'SELECT 1' | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $value -ne '1') { throw "CSDL $dbPrefix$db chưa sẵn sàng (nhận '$value')." }
 }
 Write-Host "  ok  $($allDbs.Count)/$($allDbs.Count) CSDL (giao thức liệt kê 13; identity kiểm thêm cho đăng nhập)" -ForegroundColor DarkGray
 

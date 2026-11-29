@@ -2,6 +2,13 @@
 # MyThFood - Test Environment Setup
 # Creates test accounts + profiles for all roles needed in business flow tests
 # ============================================================================
+
+# Cho phep chay tren bo CSDL khac (vd demo: -IdentityDb mythfood_demo_identity)
+[CmdletBinding()]
+param(
+    [string]$IdentityDb = "mythfood_identity"
+)
+
 $ErrorActionPreference = "Continue"
 
 $identityUrl = "http://localhost:3001/api/v1"
@@ -72,12 +79,12 @@ function Invoke-Api {
 # ------------------------------------------------------------------
 function Set-AdminRole {
     param([string]$Phone)
-    docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d mythfood_identity -c "UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';" 2>&1 | Out-Null
+    docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d $IdentityDb -c "UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';" 2>&1 | Out-Null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "    [OK] ADMIN role set for $Phone" -ForegroundColor Green
     } else {
         Write-Host "    [WARN] Could not set ADMIN role (docker/DB not reachable)." -ForegroundColor Yellow
-        Write-Host "    Fix manually: docker exec -e PGPASSWORD=$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d mythfood_identity -c ""UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';""" -ForegroundColor Yellow
+        Write-Host ("    Fix manually: docker exec -e PGPASSWORD=`$env:DB_PASSWORD mythfood-postgres psql -U mythfood -d " + $IdentityDb + " -c ""UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$Phone';""") -ForegroundColor Yellow
     }
 }
 
@@ -122,11 +129,12 @@ $cBody = @{
     roles = @("CONSUMER")
 } | ConvertTo-Json
 
-$regResult = Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $cBody
-if ($regResult) {
+try {
+    $regResult = Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $cBody
     Write-Host "    Registered: $($regResult.data.fullName)" -ForegroundColor Green
-} else {
-    Write-Host "    Account already exists" -ForegroundColor Gray
+} catch {
+    # Da ton tai (chay lai script) -> khong phai loi
+    Write-Host "    Account already exists (skip register)" -ForegroundColor Gray
 }
 
 Start-Sleep -Seconds 1
@@ -155,11 +163,11 @@ $mBody = @{
     roles = @("MERCHANT_OWNER")
 } | ConvertTo-Json
 
-$mRegResult = Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $mBody
-if ($mRegResult) {
+try {
+    $mRegResult = Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $mBody
     Write-Host "    Registered: $($mRegResult.data.fullName)" -ForegroundColor Green
-} else {
-    Write-Host "    Account already exists" -ForegroundColor Gray
+} catch {
+    Write-Host "    Account already exists (skip register)" -ForegroundColor Gray
 }
 
 Start-Sleep -Seconds 1
@@ -188,7 +196,12 @@ $dBody = @{
     roles = @("DRIVER")
 } | ConvertTo-Json
 
-Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $dBody | Out-Null
+try {
+    Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $dBody | Out-Null
+    Write-Host "    Registered: Test Driver" -ForegroundColor Green
+} catch {
+    Write-Host "    Account already exists (skip register)" -ForegroundColor Gray
+}
 
 Start-Sleep -Seconds 1
 
@@ -215,7 +228,13 @@ $aBody = @{
     roles = @("ADMIN")
 } | ConvertTo-Json
 
-Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $aBody | Out-Null
+try {
+    Invoke-Api -Uri "$identityUrl/auth/register" -Method Post -Body $aBody | Out-Null
+    Write-Host "    Registered: Test Admin" -ForegroundColor Green
+} catch {
+    # Admin da ton tai (chay lai script) -> khong phai loi, bo qua dang ky
+    Write-Host "    Account already exists (skip register)" -ForegroundColor Gray
+}
 
 Start-Sleep -Seconds 1
 

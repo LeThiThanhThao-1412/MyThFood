@@ -1,3 +1,10 @@
+# Cho phep chay tren bo CSDL khac (vd demo: -IdentityDb mythfood_demo_identity -WalletDb mythfood_demo_wallet)
+[CmdletBinding()]
+param(
+    [string]$IdentityDb = "mythfood_identity",
+    [string]$WalletDb = "mythfood_wallet"
+)
+
 $ErrorActionPreference = "Continue"
 $identityUrl = "http://localhost:3001/api/v1"
 
@@ -56,7 +63,7 @@ try {
 Write-Host "`n[3] Setting ADMIN role in database..." -ForegroundColor Yellow
 $setRoleSql = "UPDATE users SET roles = 'CONSUMER,ADMIN' WHERE phone_number = '$adminPhone';"
 try {
-    $setRoleSql | docker exec -i mythfood-postgres psql -U mythfood -d mythfood_identity | Out-Null
+    $setRoleSql | docker exec -i mythfood-postgres psql -U mythfood -d $IdentityDb | Out-Null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  Role set to ADMIN" -ForegroundColor Green
     } else {
@@ -65,7 +72,7 @@ try {
 } catch {
     Write-Host "  [WARN] Could not set role: $($_.Exception.Message)" -ForegroundColor Yellow
     Write-Host "  Manual fix (copy-paste into PowerShell):" -ForegroundColor Yellow
-    Write-Host '    "UPDATE users SET roles = ''CONSUMER,ADMIN'' WHERE phone_number = ''+84901112233'';" | docker exec -i mythfood-postgres psql -U mythfood -d mythfood_identity'
+    Write-Host ('    "UPDATE users SET roles = ''CONSUMER,ADMIN'' WHERE phone_number = ''+84901112233'';" | docker exec -i mythfood-postgres psql -U mythfood -d ' + $IdentityDb)
 }
 
 # Seed the admin (platform) wallet with 100,000,000 VND so the admin portal
@@ -83,7 +90,7 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "docker cp exited with code $LASTEXITCODE"
     }
-    docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -v ON_ERROR_STOP=1 -f $seedWalletRemote
+    docker exec -i mythfood-postgres psql -U mythfood -d $WalletDb -v ON_ERROR_STOP=1 -f $seedWalletRemote
     if ($LASTEXITCODE -ne 0) {
         throw "docker exec psql exited with code $LASTEXITCODE"
     }
@@ -91,7 +98,7 @@ try {
 } catch {
     Write-Host "  [WARN] Could not seed admin wallet: $($_.Exception.Message)" -ForegroundColor Yellow
     Write-Host "  Manual fix (copy-paste into PowerShell):" -ForegroundColor Yellow
-    Write-Host '    docker cp scripts\seed-admin-wallet.sql mythfood-postgres:/tmp/seed-admin-wallet.sql; docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -v ON_ERROR_STOP=1 -f /tmp/seed-admin-wallet.sql'
+    Write-Host ('    docker cp scripts\seed-admin-wallet.sql mythfood-postgres:/tmp/seed-admin-wallet.sql; docker exec -i mythfood-postgres psql -U mythfood -d ' + $WalletDb + ' -v ON_ERROR_STOP=1 -f /tmp/seed-admin-wallet.sql')
 }
 
 # Summary
