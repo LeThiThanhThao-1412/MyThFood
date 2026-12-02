@@ -14,12 +14,13 @@
 - [ ] Đã **xoá rule** mở 8000/3004/3007/3015/5432 (nếu có) — sau này backend chỉ nghe `127.0.0.1`
 - [ ] **IP tĩnh (Static)** cho VM (đổi IP là mất domain + mất cert)
 - [ ] **Auto-shutdown** (ví dụ 23:00 giờ VN) + **Budget alert** (50% và 90%)
-- [ ] Kiểm tra từ **máy dev**:
-      `powershell
-    Test-NetConnection 20.2.88.231 -Port 22    # True
-    Test-NetConnection 20.2.88.231 -Port 80    # True
-    Test-NetConnection 20.2.88.231 -Port 443   # True
-    `
+- [ ] Kiểm tra từ **máy dev** (kết quả phải là `True` cả 3):
+
+```powershell
+Test-NetConnection 20.2.88.231 -Port 22
+Test-NetConnection 20.2.88.231 -Port 80
+Test-NetConnection 20.2.88.231 -Port 443
+```
 
 > ⏱️ Hiện tại đo được: `22=True`, **`80=False`, `443=False`** → đây là việc **duy nhất** đang chặn Let's Encrypt.
 
@@ -28,12 +29,13 @@
 8 bản ghi A → `20.2.88.231`, TTL 60, xoá mọi record parking/wildcard cũ:
 
 - [ ] `app` · `merchant` · `driver` · `admin` · `api` · `ws` · `chat` · `track`
-- [ ] Kiểm tra (máy dev):
-      `powershell
-    'app','merchant','driver','admin','api','ws','chat','track' | ForEach-Object {
-      "$_ -> " + (Resolve-DnsName "$_.mythfood.tech" -Type A -Server 8.8.8.8).IPAddress
-    }
-    `
+- [ ] Kiểm tra (máy dev) — cả 8 dòng phải ra `20.2.88.231`:
+
+```powershell
+'app','merchant','driver','admin','api','ws','chat','track' | ForEach-Object {
+  "$_ -> " + (Resolve-DnsName "$_.mythfood.tech" -Type A -Server 8.8.8.8).IPAddress
+}
+```
 
 ## Pha 2 — Cài máy (SSH, 1 lần)
 
@@ -48,7 +50,11 @@
 - [ ] Trên **máy dev**: `pwsh scripts/set-domain.ps1 -Domain mythfood.tech -PatchRootEnv`
       (sinh `.env` + 4 `apps/*/.env.production`, backup `.env.bak-<ts>`)
 - [ ] Copy lên VPS (không commit): `.env` và `apps/{consumer-app,merchant-app,driver-app,admin-portal}/.env.production`
-- [ ] Trong `.env` đã đúng: - `CORS_ORIGIN` chứa **cả 4** `https://app|merchant|driver|admin.mythfood.tech` - `UPLOAD_BASE_URL=https://api.mythfood.tech` - `STORAGE_DRIVER=s3` + `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_BUCKET_NAME` / `AWS_REGION` - `JWT_SECRET`, `AI_PII_HMAC_SECRET` (đừng để trống), mật khẩu Postgres
+- [ ] Trong `.env` đã đúng:
+  - `CORS_ORIGIN` chứa **cả 4** `https://app|merchant|driver|admin.mythfood.tech`
+  - `UPLOAD_BASE_URL=https://api.mythfood.tech`
+  - `STORAGE_DRIVER=s3` + `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_BUCKET_NAME` / `AWS_REGION`
+  - `JWT_SECRET`, `AI_PII_HMAC_SECRET` (đừng để trống), mật khẩu Postgres
 - [ ] **KHÔNG** đặt `NODE_ENV=production` (12 service dùng `synchronize: NODE_ENV==='development'` và không có migration → bảng sẽ không được tạo)
 - [ ] Trong 4 `.env.production`: đã thay `NEXT_PUBLIC_MAPTILER_KEY=thay_bang_key_that` bằng key thật
 - [ ] `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: dán key test thật, hoặc xoá trắng để ẩn thanh toán thẻ
