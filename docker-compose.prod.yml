@@ -1,0 +1,242 @@
+# =============================================================================
+# MyThFood — Overlay PRODUCTION (1 VPS: Azure B2as_v2 / Ubuntu 24.04 / 8 GB)
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+#
+# Orchestration thật sự vẫn là docker-compose.yml (20 container, đúng nghiệp vụ).
+# File này KHÔNG đổi image/volume/biến nghiệp vụ — chỉ siết 4 thứ mà bản dev
+# cố tình mở rộng:
+#
+#   1. CỔNG: bản dev publish gần như toàn bộ 3001–3015 + 5432 + 6379 + 2181
+#      + 9092 + 29092 ra 0.0.0.0 (= Internet). Trên VPS, port do Docker publish
+#      đi thẳng qua iptables và BỎ QUA ufw → phải gắn 127.0.0.1 hoặc bỏ hẳn.
+#      Sau overlay chỉ còn (TẤT CẢ đều 127.0.0.1):
+#        8000  Kong proxy        ← Caddy
+#        8001  Kong Admin API    ← chỉ debug trên chính VPS (KHÔNG public)
+#        3004  order-service  WS ← Caddy (ws.mythfood.tech)
+#        3007  driver-service WS ← Caddy (track.mythfood.tech)
+#        3015  chat-service   WS ← Caddy (chat.mythfood.tech)
+#        3010  upload-service    ← chỉ debug; frontend đi qua Kong
+#        5432  Postgres          ← chỉ để pg_dump/psql trên VPS
+#
+#   2. HEAP Kafka/Zookeeper: image cp-* mặc định -Xmx1g. Máy 8 GB đã dùng
+#      ~5,5 GB cho 20 container ⇒ hạ xuống 512 MB / 256 MB (tiết kiệm ~1,2 GB).
+#
+#   3. LOG: json-file không giới hạn sẽ ăn hết 64 GB SSD (TypeORM ở chế độ
+#      development log mọi câu SQL). Xem anchor x-logging bên dưới.
+#
+#   4. upload-service: bỏ `env_file: apps/upload-service/.env` — file đó KHÔNG
+#      có trong git (khớp mẫu `.env.*` của .gitignore) nên clone mới sẽ chết
+#      ngay "env file not found". Trên VPS đọc thẳng biến từ .env gốc của repo
+#      ⇒ chỉ cần đúng MỘT file .env cho toàn hệ thống.
+#
+# ⚠️ BẪY COMPOSE MERGE — đã xử lý bằng tag YAML riêng của Compose:
+#      • `ports` của nhiều file được CỘNG DỒN chứ không thay thế ⇒ dùng
+#        `!override` (thay toàn bộ) hoặc `!reset []` (xoá sạch). Cần Compose
+#        >= 2.24; Ubuntu 24.04 + get.docker.com cho >= 2.29.
+#      • `build:` vẫn còn trong file gốc ⇒ luôn `up -d --no-build` sau `pull`
+#        để không build 15 image trên VPS.
+#
+# ⚠️ TUYỆT ĐỐI KHÔNG đặt NODE_ENV=production cho service backend.
+#    12 service tạo bảng bằng TypeORM với điều kiện
+#      synchronize: NODE_ENV === 'development'  (driver/payment: !== 'production')
+#    và KHÔNG có migration. Đổi sang production ⇒ DB trắng, service crash hàng
+#    loạt. Giữ nguyên `development` như file gốc; hệ quả duy nhất là TypeORM log
+#    câu SQL — đã chặn bằng log rotation (10 MB × 3 file / container).
+#    (identity-service có migrationsRun khi NODE_ENV=production, nhưng 11 service
+#     còn lại thì không → vẫn giữ development cho đồng nhất.)
+# =============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Trần tài nguyên: dùng deploy.resources.limits cho ĐỒNG BỘ với
+# docker-compose.research.yml (Compose v2 ánh xạ sang --cpus / --memory).
+# Mức 768M cho backend là mức đã chạy ổn định trong thực nghiệm E1–E6
+# (ở đó còn siết 512M); 1G dành cho 3 service có WebSocket/GEO.
+x-lim-backend: &lim-backend
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 768M
+
+x-lim-hot: &lim-hot
+  deploy:
+    resources:
+      limits:
+        cpus: "1.5"
+        memory: 1G
+
+services:
+  # ===========================================================================
+  # Hạ tầng dữ liệu
+  # ===========================================================================
+  postgres:
+    ports: !override
+      - "127.0.0.1:5432:5432" # pg_dump / psql từ chính VPS
+    shm_size: 256mb
+    stop_grace_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  redis:
+    ports: !reset [] # chỉ service trong network nội bộ dùng
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  zookeeper:
+    ports: !reset []
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  kafka:
+    ports: !reset []
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+    stop_grace_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  # ===========================================================================
+  # API Gateway — cửa duy nhất vào backend HTTP
+  # ===========================================================================
+  gateway:
+    ports: !override
+      - "127.0.0.1:8000:8000" # Caddy: api.mythfood.tech
+      - "127.0.0.1:8001:8001" # Admin API: chỉ debug trên VPS
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  # ===========================================================================
+  # 11 service nội bộ: KHÔNG publish port nào.
+  # Chúng chỉ nói chuyện với nhau trong network `mythfood-network`, và Kong đi
+  # tới bằng tên service (http://order-service:3004 ...). Bản dev publish để
+  # Postman/gọi thẳng cho tiện — trên Internet thì đó là lỗ hổng.
+  # ===========================================================================
+  identity-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  consumer-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  merchant-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  inventory-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  payment-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  dispatch-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  wallet-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  review-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  promotion-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  notification-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  resolution-service:
+    <<: *lim-backend
+    ports: !reset []
+    logging: *default-logging
+
+  # ===========================================================================
+  # 3 service có WebSocket → Caddy cần gọi từ host nên phải publish 127.0.0.1.
+  # `!override` (không phải append) để KHÔNG còn bản 0.0.0.0:3004 của file gốc.
+  # ===========================================================================
+  order-service:
+    <<: *lim-hot
+    ports: !override
+      - "127.0.0.1:3004:3004" # ws.mythfood.tech   (namespace socket.io /orders)
+    logging: *default-logging
+
+  driver-service:
+    <<: *lim-hot
+    ports: !override
+      - "127.0.0.1:3007:3007" # track.mythfood.tech (namespace /tracking)
+    logging: *default-logging
+
+  chat-service:
+    <<: *lim-hot
+    ports: !override
+      - "127.0.0.1:3015:3015" # chat.mythfood.tech  (namespace /chat)
+    logging: *default-logging
+
+  # ===========================================================================
+  # Upload service — cấu hình S3 đọc từ .env gốc thay vì apps/upload-service/.env
+  # ===========================================================================
+  upload-service:
+    <<: *lim-backend
+    ports: !override
+      - "127.0.0.1:3010:3010" # chỉ debug; ảnh/URL công khai đi qua Kong
+    env_file: !reset []
+    environment:
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_LOCAL_PATH: ${STORAGE_LOCAL_PATH:-./uploads}
+      STORAGE_MAX_FILE_SIZE: ${STORAGE_MAX_FILE_SIZE:-5242880}
+      STORAGE_ALLOWED_TYPES: ${STORAGE_ALLOWED_TYPES:-image/jpeg,image/png,image/webp}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      # Code đọc AWS_BUCKET_NAME trước, sau đó tới AWS_S3_BUCKET (tên cũ).
+      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-}
+      AWS_S3_BUCKET: ${AWS_BUCKET_NAME:-}
+      # URL trong response upload → PHẢI là domain HTTPS của Kong, nếu không
+      # ảnh sẽ trỏ về localhost và app trên điện thoại không tải được.
+      UPLOAD_BASE_URL: ${UPLOAD_BASE_URL:-https://api.mythfood.tech}
+    logging: *default-logging

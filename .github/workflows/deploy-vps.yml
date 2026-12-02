@@ -1,0 +1,98 @@
+# ============================================================================
+# Deploy thủ công lên VPS (mythfood.tech) — CHỈ chạy khi bấm "Run workflow".
+#
+# Vì sao tách riêng file: `cd.yml` chỉ build & push image lên GHCR (bước deploy
+# ở đó còn dry-run). Deploy tách ra để (a) KHÔNG bao giờ tự chạy khi push/PR —
+# an toàn với pipeline hiện tại, (b) người vận hành chủ động chọn phạm vi.
+#
+# Dùng CHUNG bộ secrets với `cd.yml` (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST      IP/domain VPS            (ví dụ 20.2.88.231)
+#   DEPLOY_USER      user SSH                 (ví dụ azureuser)
+#   SSH_DEPLOY_KEY   private key dạng OpenSSH (nội dung id_ed25519, có BEGIN/END)
+#
+# Điều kiện trên VPS: repo đã clone (mặc định /opt/mythfood), đã chạy
+# `sudo bash deploy/vps/setup.sh`, đã có `.env` + `apps/*/.env.production`,
+# đã `docker login ghcr.io`. Xem docs/DEPLOY-CHECKLIST.md.
+# ============================================================================
+name: Deploy VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Phạm vi deploy"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - backend-only
+          - frontend-only
+      ref:
+        description: "Nhánh/tag cần checkout (bỏ trống = giữ code hiện có, chỉ git pull)"
+        type: string
+        required: false
+        default: ""
+      tag:
+        description: "Image tag trên GHCR (TAG=..., mặc định latest)"
+        type: string
+        required: false
+        default: latest
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: SSH → deploy.sh → verify.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - name: Kiểm tra secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -z "${DEPLOY_HOST:-}" ] && missing="$missing DEPLOY_HOST"
+          [ -z "${DEPLOY_USER:-}" ] && missing="$missing DEPLOY_USER"
+          [ -z "${SSH_DEPLOY_KEY:-}" ] && missing="$missing SSH_DEPLOY_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Thiếu secret:$missing (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - name: Deploy qua SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}
+          MODE: ${{ inputs.mode }}
+          REF: ${{ inputs.ref }}
+          TAG: ${{ inputs.tag }}
+          APP_DIR: /opt/mythfood
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          case "$MODE" in
+            all) ARG="" ;;
+            *)   ARG="--$MODE" ;;
+          esac
+
+          if [ -n "$REF" ]; then
+            SYNC="git fetch --tags --prune && git checkout $REF"
+          else
+            SYNC="git pull --ff-only"
+          fi
+
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=15 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "set -e; cd '$APP_DIR'; $SYNC; export TAG='$TAG'; bash deploy/vps/deploy.sh $ARG; bash deploy/vps/verify.sh"

@@ -1,0 +1,31 @@
+# ============================================================================
+# Chuẩn hoá xuống dòng theo NƠI FILE SẼ CHẠY (repo dev trên Windows, deploy Linux)
+#
+# Vì sao cần: worktree Windows đang checkout CRLF. Nếu commit CRLF cho shell
+# script, trên Ubuntu sẽ chết với lỗi khó hiểu:
+#     bash: ./deploy/vps/setup.sh: /bin/bash^M: bad interpreter
+#     $'\r': command not found
+# ============================================================================
+
+# Script chạy trên VPS (Linux) — BẮT BUỘC LF
+*.sh            text eol=lf
+deploy/Caddyfile text eol=lf
+*.conf          text eol=lf
+Dockerfile      text eol=lf
+*.dockerfile    text eol=lf
+
+# Script/công cụ chạy trên Windows — giữ CRLF
+*.ps1           text eol=crlf
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+
+# Nhị phân: không đụng tới
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.webp          binary
+*.woff          binary
+*.woff2         binary
+*.pdf           binary

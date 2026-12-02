@@ -1,0 +1,81 @@
+# ✅ Checklist deploy MyThFood → `mythfood.tech` (VPS Azure)
+
+> Một trang duy nhất, tích từ trên xuống. Chi tiết từng bước:
+> [`DEPLOY-AZURE.md`](./DEPLOY-AZURE.md) · [`DEPLOY.md`](./DEPLOY.md) · [`../deploy/vps/README.md`](../deploy/vps/README.md)
+>
+> **Quy ước:** mỗi mục ghi rõ _làm ở đâu_ (Portal / SSH / máy dev) và _kết quả đúng_ để biết mình đã xong.
+
+---
+
+## Pha 0 — Azure Portal (≈10 phút, làm 1 lần)
+
+- [ ] **NSG → Inbound rules** mở đúng 3 cổng, không mở gì thêm:
+      `22` (SSH, giới hạn IP nhà trường nếu được) · `80` (Let's Encrypt HTTP-01 + redirect) · `443` (HTTPS)
+- [ ] Đã **xoá rule** mở 8000/3004/3007/3015/5432 (nếu có) — sau này backend chỉ nghe `127.0.0.1`
+- [ ] **IP tĩnh (Static)** cho VM (đổi IP là mất domain + mất cert)
+- [ ] **Auto-shutdown** (ví dụ 23:00 giờ VN) + **Budget alert** (50% và 90%)
+- [ ] Kiểm tra từ **máy dev**:
+      `powershell
+    Test-NetConnection 20.2.88.231 -Port 22    # True
+    Test-NetConnection 20.2.88.231 -Port 80    # True
+    Test-NetConnection 20.2.88.231 -Port 443   # True
+    `
+
+> ⏱️ Hiện tại đo được: `22=True`, **`80=False`, `443=False`** → đây là việc **duy nhất** đang chặn Let's Encrypt.
+
+## Pha 1 — DNS (ClouDNS: `ns1–ns4.dns.host`)
+
+8 bản ghi A → `20.2.88.231`, TTL 60, xoá mọi record parking/wildcard cũ:
+
+- [ ] `app` · `merchant` · `driver` · `admin` · `api` · `ws` · `chat` · `track`
+- [ ] Kiểm tra (máy dev):
+      `powershell
+    'app','merchant','driver','admin','api','ws','chat','track' | ForEach-Object {
+      "$_ -> " + (Resolve-DnsName "$_.mythfood.tech" -Type A -Server 8.8.8.8).IPAddress
+    }
+    `
+
+## Pha 2 — Cài máy (SSH, 1 lần)
+
+- [ ] `ssh azureuser@20.2.88.231`
+- [ ] `sudo apt update && sudo apt install -y git && git clone <repo> ~/mythfood && cd ~/mythfood`
+- [ ] `sudo bash deploy/vps/setup.sh` → Docker CE, compose v2 (≥2.24), Node 20, pnpm 9, pm2, **Caddy 2**, swap 4 GB, TZ `Asia/Ho_Chi_Minh`
+- [ ] **Logout rồi login lại** (để có quyền `docker` không cần sudo) → `docker ps` chạy được
+- [ ] `docker login ghcr.io -u <github-user>` (PAT có `read:packages`)
+
+## Pha 3 — Cấu hình bí mật
+
+- [ ] Trên **máy dev**: `pwsh scripts/set-domain.ps1 -Domain mythfood.tech -PatchRootEnv`
+      (sinh `.env` + 4 `apps/*/.env.production`, backup `.env.bak-<ts>`)
+- [ ] Copy lên VPS (không commit): `.env` và `apps/{consumer-app,merchant-app,driver-app,admin-portal}/.env.production`
+- [ ] Trong `.env` đã đúng: - `CORS_ORIGIN` chứa **cả 4** `https://app|merchant|driver|admin.mythfood.tech` - `UPLOAD_BASE_URL=https://api.mythfood.tech` - `STORAGE_DRIVER=s3` + `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_BUCKET_NAME` / `AWS_REGION` - `JWT_SECRET`, `AI_PII_HMAC_SECRET` (đừng để trống), mật khẩu Postgres
+- [ ] **KHÔNG** đặt `NODE_ENV=production` (12 service dùng `synchronize: NODE_ENV==='development'` và không có migration → bảng sẽ không được tạo)
+- [ ] Trong 4 `.env.production`: đã thay `NEXT_PUBLIC_MAPTILER_KEY=thay_bang_key_that` bằng key thật
+- [ ] `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: dán key test thật, hoặc xoá trắng để ẩn thanh toán thẻ
+- [ ] `apps/*/.env.local` **không tồn tại** trên VPS (file này đè `.env.production`)
+
+## Pha 4 — Chạy 4 script (đúng thứ tự, trên VPS)
+
+- [ ] `bash deploy/vps/preflight.sh` → **0 lỗi** (DNS sai thì sửa DNS, đừng bỏ qua)
+- [ ] `bash deploy/vps/deploy.sh` → pull image GHCR → `up -d` → build 4 PWA → `pm2 startOrReload` → cài Caddyfile
+- [ ] `bash deploy/vps/verify.sh` → **0 lỗi**: TLS 8 host, Kong, `manifest.webmanifest`+`sw.js` của 4 app, bắt tay socket.io `/orders` `/chat` `/tracking`, 20 container
+- [ ] `pm2 startup && pm2 save` (tự chạy lại sau reboot)
+- [ ] `systemctl enable --now caddy` (cert tự gia hạn)
+
+## Pha 5 — Nghiệm thu từ máy dev (giống người chấm)
+
+- [ ] Mở `https://app.mythfood.tech` → **ổ bi khoá xanh**, không cảnh báo
+- [ ] DevTools → Application → **Manifest OK**, **Service Worker activated**, có nút **Install**
+- [ ] 3 app còn lại: `merchant` / `driver` / `admin` mở được, đăng nhập được
+- [ ] `https://api.mythfood.tech/api/v1/health` (hoặc endpoint Kong có) trả JSON, không lỗi CORS
+- [ ] Đặt 1 đơn thật: consumer → merchant nhận (thông báo realtime) → driver nhận → giao xong
+- [ ] `https://app.mythfood.tech/sw.js` trả header `Cache-Control: no-cache`
+- [ ] Kiểm tra **không lộ cổng**: `Test-NetConnection 20.2.88.231 -Port 8000` → **False**
+
+## Pha 6 — Trước khi bảo vệ
+
+- [ ] `bash deploy/vps/preflight.sh && bash deploy/vps/verify.sh` → xanh cả hai
+- [ ] Seed dữ liệu demo: `pwsh scripts/create-accounts.ps1` trỏ domain mới (sửa base URL) hoặc dùng tài khoản đã tạo
+- [ ] Bật lại `NEXT_PUBLIC_GPS_SIMULATOR=1` ở `driver-app` **nếu** muốn demo GPS không cần di chuyển → `deploy.sh --frontend-only`
+- [ ] Screenshot/ghi hình 1 lượt đặt đơn thành công (dự phòng mạng hội trường)
+- [ ] Biết đường lùi: `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200 <service>` và bảng sự cố ở `DEPLOY-AZURE.md` §8

@@ -1,0 +1,76 @@
+# deploy/vps — bộ script triển khai MyThFood lên 1 VPS
+
+> 📋 Cần danh sách việc phải làm từ Azure Portal → DNS → nghiệm thu?
+> Xem [`docs/DEPLOY-CHECKLIST.md`](../../docs/DEPLOY-CHECKLIST.md).
+
+Bốn script, chạy **đúng thứ tự**. Mỗi script đều idempotent (chạy lại an toàn)
+và in `[OK]/[FAIL]/[WARN]` để biết phải sửa gì.
+
+| #   | Script                           | Việc nó làm                                                                                                                                                                                                                                | Chạy bằng                       |
+| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| 1   | [`setup.sh`](./setup.sh)         | Docker CE + compose v2, Node 20, pnpm 9, pm2, **Caddy 2**, **swap 4 GB**, `vm.swappiness=10`, TZ `Asia/Ho_Chi_Minh`                                                                                                                        | `sudo bash deploy/vps/setup.sh` |
+| 2   | [`preflight.sh`](./preflight.sh) | **Chặn trước khi deploy**: 8 host DNS có trỏ đúng IP này? `.env` đủ biến? `apps/*/.env.production` có domain HTTPS và **không còn `apps/*/.env.local`** (file này đè `.env.production`)? compose merge hợp lệ và không còn port `0.0.0.0`? | `bash deploy/vps/preflight.sh`  |
+| 3   | [`deploy.sh`](./deploy.sh)       | `docker compose pull` → `up -d --no-build` → (tự đổi tên `apps/*/.env.local` nếu còn) → `pnpm install` → `pnpm build:frontends` → `pm2 startOrReload` → cài `deploy/Caddyfile` + reload                                                    | `bash deploy/vps/deploy.sh`     |
+| 4   | [`verify.sh`](./verify.sh)       | Kiểm chứng: TLS 8 host, Kong, `manifest.webmanifest` + `sw.js` của 4 PWA, bắt tay socket.io của 3 WS, không còn port lộ, đếm container                                                                                                     | `bash deploy/vps/verify.sh`     |
+
+## Quy trình lần đầu (đầy đủ)
+
+```bash
+# 0) Trên máy bạn: DNS đã trỏ 8 host về IP VPS, NSG đã mở 22/80/443
+
+ssh azureuser@<ip-vps>
+git clone <repo-url> ~/mythfood && cd ~/mythfood
+
+sudo bash deploy/vps/setup.sh        # ~5-8 phút
+exit                                  # đăng nhập lại để group docker có hiệu lực
+ssh azureuser@<ip-vps> && cd ~/mythfood
+
+cp .env.example .env && nano .env     # mật khẩu/secret + STORAGE_DRIVER=s3 + AWS_*
+cp apps/consumer-app/.env.production.example apps/consumer-app/.env.production
+cp apps/merchant-app/.env.production.example apps/merchant-app/.env.production
+cp apps/driver-app/.env.production.example   apps/driver-app/.env.production
+cp apps/admin-portal/.env.production.example apps/admin-portal/.env.production
+#   -> điền NEXT_PUBLIC_MAPTILER_KEY (và Stripe key nếu demo thanh toán)
+
+docker login ghcr.io -u <github-user>   # nếu package GHCR là private
+bash deploy/vps/preflight.sh            # PHẢI xanh hết mới đi tiếp
+bash deploy/vps/deploy.sh
+bash deploy/vps/verify.sh
+pm2 startup && pm2 save                # tự chạy lại sau reboot
+```
+
+## Cập nhật phiên bản mới
+
+```bash
+cd ~/mythfood && git pull
+bash deploy/vps/deploy.sh               # đủ cả backend + frontend
+# hoặc tối giản:
+bash deploy/vps/deploy.sh --backend-only     # chỉ pull/up container
+bash deploy/vps/deploy.sh --frontend-only    # chỉ build lại 4 PWA
+```
+
+> Frontend **bắt buộc** build lại khi đổi domain/API: `NEXT_PUBLIC_*` được nhúng
+> vào bundle lúc `next build`, restart `pm2` không có tác dụng.
+
+## Biến môi trường điều khiển script
+
+| Biến           | Mặc định                   | Ý nghĩa                                                                   |
+| -------------- | -------------------------- | ------------------------------------------------------------------------- |
+| `MF_DOMAIN`    | `mythfood.tech`            | Dùng cho `preflight.sh` / `verify.sh` / `deploy.sh` và `deploy/Caddyfile` |
+| `ACME_EMAIL`   | `admin@mythfood.tech`      | Email Let's Encrypt trong `deploy/Caddyfile`                              |
+| `SWAP_SIZE_GB` | `4`                        | Kích thước swapfile ở `setup.sh`                                          |
+| `TARGET_USER`  | `$SUDO_USER` / `azureuser` | User được thêm vào group `docker`                                         |
+
+## Sự cố nhanh
+
+| Hiện tượng                     | Xem lệnh                                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Caddy không xin được cert      | `sudo journalctl -u caddy -n 80 --no-pager` — thường do DNS chưa trỏ đúng hoặc NSG chưa mở 80       |
+| 502/503 trên `app.<domain>`    | `pm2 status` + `pm2 logs mythfood-consumer --err` (Next có chạy ở 4001?)                            |
+| WS không kết nối               | `bash deploy/vps/verify.sh` mục 4 — Caddy **không được** strip path `/orders`, `/chat`, `/tracking` |
+| `env file ... not found`       | Đang chạy `docker compose` **thiếu** `-f docker-compose.prod.yml`                                   |
+| `!override` báo lỗi YAML       | Docker Compose < 2.24 → cập nhật compose plugin                                                     |
+| Ảnh upload trả URL `localhost` | `UPLOAD_BASE_URL` trong `.env` phải là `https://api.<domain>` rồi `up -d` lại upload-service        |
+
+Xem thêm: [`../../docs/DEPLOY-AZURE.md`](../../docs/DEPLOY-AZURE.md) ·
+[`../../docs/DEPLOY.md`](../../docs/DEPLOY.md)

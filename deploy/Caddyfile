@@ -1,0 +1,105 @@
+# ============================================================================
+# MyThFood — Caddy 2 reverse proxy + TLS tự động (Let's Encrypt)
+#
+# Cài đặt trên VPS:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# Domain + email lấy từ biến môi trường; không có biến vẫn chạy được nhờ giá
+# trị mặc định (mythfood.tech / admin@mythfood.tech). Muốn đổi mà không sửa:
+#   sudo systemctl edit caddy
+#     [Service]
+#     Environment="MF_DOMAIN=mythfood.tech"
+#     Environment="ACME_EMAIL=ban@example.com"
+#   sudo systemctl restart caddy
+#
+# Điều kiện trước khi reload (xem deploy/vps/preflight.sh):
+#   • 8 bản ghi A (app / merchant / driver / admin / api / ws / chat / track)
+#     trỏ đúng IP của VPS này;
+#   • Azure NSG (và ufw) đã mở 80 + 443 — Let's Encrypt HTTP-01 cần cổng 80.
+#
+# Nếu bị Let's Encrypt rate-limit (5 lần xác thực thất bại/giờ/tên miền),
+# tạm đổi sang staging để thử cho tới khi xanh:
+#   acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+# ============================================================================
+{
+	email {$ACME_EMAIL:admin@mythfood.tech}
+	# Chỉ h1/h2: ổn định nhất với trình duyệt cũ và curl/Postman; không cần QUIC.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# --- Snippet bảo mật dùng chung --------------------------------------------
+(mythfood_sec) {
+	# HSTS: cả 8 subdomain đều HTTPS nên an toàn.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# --- Snippet dùng chung cho 4 app Next.js -----------------------------------
+(mythfood_next_app) {
+	encode zstd gzip
+
+	# Service worker + manifest KHÔNG được cache ở tầng proxy, nếu không bản
+	# cập nhật PWA sẽ bị "kẹt" ở phiên bản cũ.
+	@nocache path /sw.js /workbox-*.js /swe-worker-*.js /manifest.webmanifest
+	header @nocache Cache-Control "no-cache, no-store, must-revalidate"
+
+	# next-pwa sinh file ở /public và tự phục vụ qua Next (không cần static)
+	reverse_proxy 127.0.0.1:{args[0]}
+}
+
+# --- 4 app (PWA) ------------------------------------------------------------
+app.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	import mythfood_next_app 4001
+}
+
+merchant.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	import mythfood_next_app 4002
+}
+
+driver.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	import mythfood_next_app 4003
+}
+
+admin.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	import mythfood_next_app 4004
+}
+
+# --- Kong API Gateway (REST: /api/v1/...) -----------------------------------
+api.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+}
+
+# --- WebSocket (socket.io) --------------------------------------------------
+# Caddy tự xử lý header Upgrade → không cần cấu hình thêm cho socket.io.
+# Đường dẫn KHÔNG được cắt bỏ: "/chat", "/tracking", "/orders" chính là
+# namespace mà NestJS @WebSocketGateway khai báo, được client dùng trong
+# NEXT_PUBLIC_CHAT_WS_URL / NEXT_PUBLIC_DRIVER_WS_URL / NEXT_PUBLIC_WS_URL.
+ws.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	reverse_proxy 127.0.0.1:3004
+}
+
+chat.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	reverse_proxy 127.0.0.1:3015
+}
+
+track.{$MF_DOMAIN:mythfood.tech} {
+	import mythfood_sec
+	reverse_proxy 127.0.0.1:3007
+}
