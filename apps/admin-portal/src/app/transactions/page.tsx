@@ -7,13 +7,12 @@ import {
   merchantApi,
   walletApi,
 } from "@mythfood/api-client";
-import type { PlatformLedgerLoan, PlatformLedgerTx } from "@mythfood/api-client";
+import type {
+  PlatformLedgerLoan,
+  PlatformLedgerTx,
+} from "@mythfood/api-client";
 import { useAuthStore } from "@mythfood/frontend-shared";
-import {
-  formatDateTime,
-  formatVnd,
-  VN_TIMEZONE,
-} from "../../lib/format";
+import { formatDateTime, formatVnd, VN_TIMEZONE } from "../../lib/format";
 import AdminShell from "../../components/AdminShell";
 
 type Ledger = Awaited<ReturnType<typeof walletApi.getPlatformLedger>>;
@@ -96,10 +95,9 @@ function rangeToParams(key: RangeKey): { from?: string; to?: string } {
   if (key === "all") return {};
   const now = new Date();
   const days = key === "today" ? 0 : key === "7d" ? 6 : 29;
-  const startDay = new Date(now.getTime() - days * 86_400_000).toLocaleDateString(
-    "en-CA",
-    { timeZone: VN_TIMEZONE },
-  );
+  const startDay = new Date(
+    now.getTime() - days * 86_400_000,
+  ).toLocaleDateString("en-CA", { timeZone: VN_TIMEZONE });
   return { from: `${startDay}T00:00:00+07:00`, to: now.toISOString() };
 }
 
@@ -147,7 +145,9 @@ function StatCard({
         <span className="text-sm">{icon}</span>
         {label}
       </div>
-      <p className={`mt-2 text-xl font-bold leading-tight ${accent}`}>{value}</p>
+      <p className={`mt-2 text-xl font-bold leading-tight ${accent}`}>
+        {value}
+      </p>
       {sub ? <p className="mt-1 text-xs text-gray-400">{sub}</p> : null}
     </div>
   );
@@ -170,7 +170,9 @@ function SourceBreakdown({
       <h3 className="text-sm font-bold text-gray-900">{title}</h3>
       {hint ? <p className="mt-0.5 text-[11px] text-gray-400">{hint}</p> : null}
       {rows.length === 0 ? (
-        <p className="mt-3 text-xs text-gray-400">Chưa có giao dịch trong kỳ.</p>
+        <p className="mt-3 text-xs text-gray-400">
+          Chưa có giao dịch trong kỳ.
+        </p>
       ) : (
         <ul className="mt-3 space-y-2">
           {rows.map((r) => (
@@ -649,14 +651,13 @@ export default function AdminPlatformWalletPage() {
                   khỏi ví nền tảng/quỹ dự phòng
                   {data.outflow.advanceTotal > 0 ? (
                     <>
-                      , trong đó{" "}
-                      <b>{formatVnd(data.outflow.advanceTotal)}</b> là tiền nền
-                      tảng ứng hoàn/bồi thường cho người nhận (
+                      , trong đó <b>{formatVnd(data.outflow.advanceTotal)}</b>{" "}
+                      là tiền nền tảng ứng hoàn/bồi thường cho người nhận (
                       {data.outflow.advanceCount} khoản)
                     </>
                   ) : null}
-                  . Khoản ứng ghi <b>DEBIT CLAWBACK_ADVANCE</b> trên ví nền tảng;
-                  khi ví bên nợ có tiền, hệ thống thu hồi và hoàn lại bằng{" "}
+                  . Khoản ứng ghi <b>DEBIT CLAWBACK_ADVANCE</b> trên ví nền
+                  tảng; khi ví bên nợ có tiền, hệ thống thu hồi và hoàn lại bằng{" "}
                   <b>CREDIT DEBT_RECOVERY</b> — chi tiết ở tab “Cho mượn &amp;
                   thu nợ”.
                 </p>
@@ -726,11 +727,11 @@ export default function AdminPlatformWalletPage() {
                   <LoanTable rows={loanRows} names={names} />
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-gray-400">
-                  Nền tảng ứng tiền trả bên bị hại trước — tiền ứng được trừ thẳng
-                  khỏi ví nền tảng (<b>DEBIT CLAWBACK_ADVANCE</b>), bên vi phạm ghi
-                  nợ clawback. Khi ví bên nợ có tiền vào, hệ thống tự trừ (DEBIT
-                  CLAWBACK_RECOVERY) và ghi có vào ví nền tảng (CREDIT
-                  DEBT_RECOVERY) — hai số này luôn khớp 1-1.
+                  Nền tảng ứng tiền trả bên bị hại trước — tiền ứng được trừ
+                  thẳng khỏi ví nền tảng (<b>DEBIT CLAWBACK_ADVANCE</b>), bên vi
+                  phạm ghi nợ clawback. Khi ví bên nợ có tiền vào, hệ thống tự
+                  trừ (DEBIT CLAWBACK_RECOVERY) và ghi có vào ví nền tảng
+                  (CREDIT DEBT_RECOVERY) — hai số này luôn khớp 1-1.
                 </p>
               </div>
             )}
@@ -904,7 +905,8 @@ export default function AdminPlatformWalletPage() {
                       value={searchDraft}
                       onChange={(e) => setSearchDraft(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") setDriverSearch(searchDraft.trim());
+                        if (e.key === "Enter")
+                          setDriverSearch(searchDraft.trim());
                       }}
                       placeholder="Tìm theo mô tả…"
                       className="px-2 py-1.5 rounded-lg border border-gray-200 text-xs text-gray-700 w-48"
@@ -932,5 +934,3 @@ export default function AdminPlatformWalletPage() {
     </AdminShell>
   );
 }
-
-

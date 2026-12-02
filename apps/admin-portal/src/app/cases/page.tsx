@@ -154,7 +154,9 @@ function emptyPenaltyForm(c?: any) {
     String(c?.respondentType || "").toUpperCase() !== "SYSTEM";
   return {
     type: "FINE",
-    target: (hasRespondent || !c ? "RESPONDENT" : "REPORTER") as PenaltyTargetKey,
+    target: (hasRespondent || !c
+      ? "RESPONDENT"
+      : "REPORTER") as PenaltyTargetKey,
     amount: "",
     durationDays: "",
     reason: "",
@@ -172,7 +174,8 @@ function penaltyEligibility(c: any): {
   needsVerdict: boolean;
   reason?: string;
 } {
-  if (!c) return { ok: false, needsVerdict: false, reason: "Chưa chọn vụ việc" };
+  if (!c)
+    return { ok: false, needsVerdict: false, reason: "Chưa chọn vụ việc" };
   const status = c.status;
   const verdict = c.verdict;
   if (status === "RESOLVED" && verdict === "VALID") {
@@ -2034,8 +2037,8 @@ export default function AdminCasesPage() {
                               ⚖️ Xử lý vụ việc
                             </p>
                             <p className="text-[11px] text-gray-500">
-                              Làm lần lượt từng bước. Khung “Sẽ thực hiện” ở cuối
-                              đọc lại đúng những gì sẽ xảy ra khi bấm nút.
+                              Làm lần lượt từng bước. Khung “Sẽ thực hiện” ở
+                              cuối đọc lại đúng những gì sẽ xảy ra khi bấm nút.
                             </p>
                             <p className="mt-1 text-[11px] font-semibold text-indigo-700">
                               {CATEGORY_LABEL[selected.category] ||
@@ -2216,8 +2219,8 @@ export default function AdminCasesPage() {
                                   {CATEGORY_LABEL[selected.category] ||
                                     selected.category}
                                 </b>
-                                : hệ thống tự tính tiền hoàn theo chính sách
-                                (có danh mục chỉ cảnh cáo, không hoàn tiền).
+                                : hệ thống tự tính tiền hoàn theo chính sách (có
+                                danh mục chỉ cảnh cáo, không hoàn tiền).
                               </p>
                             )}
                             {canPickItemCompensation && compMode === "ITEM" && (
@@ -2227,7 +2230,8 @@ export default function AdminCasesPage() {
                                   bỏ):
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
-                                  {(selectedOrder?.items ?? []).length === 0 && (
+                                  {(selectedOrder?.items ?? []).length ===
+                                    0 && (
                                     <span className="text-[11px] text-gray-400">
                                       Chưa tải được danh sách món — nhập tay số
                                       tiền bên dưới.
@@ -2240,7 +2244,9 @@ export default function AdminCasesPage() {
                                         <button
                                           key={i}
                                           type="button"
-                                          onClick={() => toggleItemCompensation(i)}
+                                          onClick={() =>
+                                            toggleItemCompensation(i)
+                                          }
                                           className={`rounded-full border px-2 py-1 text-[11px] font-semibold ${
                                             picked
                                               ? "border-amber-500 bg-amber-500 text-white"
@@ -2294,7 +2300,6 @@ export default function AdminCasesPage() {
                                 </p>
                               </>
                             )}
-
                           </div>
                         )}
                         {verdictValue === "VALID" && (
@@ -2304,7 +2309,9 @@ export default function AdminCasesPage() {
                                 type="checkbox"
                                 checked={addPenalty}
                                 disabled={penaltyBusy}
-                                onChange={(e) => setAddPenalty(e.target.checked)}
+                                onChange={(e) =>
+                                  setAddPenalty(e.target.checked)
+                                }
                                 className="mt-0.5"
                               />
                               <span>
@@ -2312,8 +2319,8 @@ export default function AdminCasesPage() {
                                   ④ Phạt thêm bên có lỗi (không bắt buộc)
                                 </span>
                                 <span className="block text-[10px] text-gray-500">
-                                  Phạt tiền ở đây nộp vào QUỸ DỰ PHÒNG — khác với
-                                  tiền bồi thường cho khách ở bước ③.
+                                  Phạt tiền ở đây nộp vào QUỸ DỰ PHÒNG — khác
+                                  với tiền bồi thường cho khách ở bước ③.
                                 </span>
                               </span>
                             </label>
@@ -2334,7 +2341,8 @@ export default function AdminCasesPage() {
                                   onChange={(e) =>
                                     setPenaltyForm((f) => ({
                                       ...f,
-                                      target: e.target.value as PenaltyTargetKey,
+                                      target: e.target
+                                        .value as PenaltyTargetKey,
                                     }))
                                   }
                                   className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white"
@@ -2400,10 +2408,11 @@ export default function AdminCasesPage() {
                                         onChange={(e) =>
                                           setPenaltyForm((f) => ({
                                             ...f,
-                                            durationDays: e.target.value.replace(
-                                              /[^\d]/g,
-                                              "",
-                                            ),
+                                            durationDays:
+                                              e.target.value.replace(
+                                                /[^\d]/g,
+                                                "",
+                                              ),
                                           }))
                                         }
                                         placeholder="Số ngày khoá"
@@ -2417,8 +2426,8 @@ export default function AdminCasesPage() {
                                     (t) => t.key === penaltyForm.target,
                                   )?.type !== "DRIVER" && (
                                     <p className="text-[11px] font-semibold text-red-600">
-                                      ⚠️ Chế tài này chỉ áp dụng cho tài xế — chọn
-                                      “Phạt ai?” là tài xế.
+                                      ⚠️ Chế tài này chỉ áp dụng cho tài xế —
+                                      chọn “Phạt ai?” là tài xế.
                                     </p>
                                   )}
                                 <input
@@ -2432,7 +2441,6 @@ export default function AdminCasesPage() {
                                   placeholder="Lý do (mặc định: tiêu đề vụ việc)"
                                   className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white"
                                 />
-
                               </div>
                             )}
                           </div>
@@ -2476,14 +2484,8 @@ export default function AdminCasesPage() {
                             thống sẽ hỏi xác nhận lần nữa.
                           </p>
                         )}
-
-
-
-
-
                       </div>
                     )}
-
 
                     {!eligibility.ok && (
                       <div className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 text-[11px] text-gray-500">
@@ -2543,7 +2545,6 @@ export default function AdminCasesPage() {
                         })}
                       </div>
                     )}
-
 
                     <div>
                       <p className="text-xs font-semibold text-gray-400 uppercase mb-2">

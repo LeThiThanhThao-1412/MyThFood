@@ -219,8 +219,8 @@ describe("PenaltyService — thi hành & retry", () => {
     );
 
     const [, , , , debitOpts] = h.integration.debit.mock.calls[0] as any[];
-    const [creditOwnerId, creditOwnerType, creditAmount, , creditOpts] =
-      h.integration.credit.mock.calls[0] as any[];
+    const [creditOwnerId, creditOwnerType, creditAmount, , creditOpts] = h
+      .integration.credit.mock.calls[0] as any[];
 
     expect(debitOpts.transferToPlatform).toBe(false);
     expect(creditOwnerId).toBe("consumer-1");
@@ -308,7 +308,11 @@ describe("PenaltyService — thi hành & retry", () => {
       h.caseRepo.findByIdOrFail.mockResolvedValue(validCase());
 
       await expect(
-        h.service.decideAppeal(p.id.toString(), { upheld: false } as any, ADMIN),
+        h.service.decideAppeal(
+          p.id.toString(),
+          { upheld: false } as any,
+          ADMIN,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(h.penaltyWithStatus(PenaltyStatus.OVERTURNED)).toBeUndefined();

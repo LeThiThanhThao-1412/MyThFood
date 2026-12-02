@@ -326,10 +326,7 @@ export class WalletRepository {
 
     const qb = this.txRepo
       .createQueryBuilder("tx")
-      .select(
-        `COALESCE(tx."referenceType", 'UNCATEGORIZED')`,
-        "referenceType",
-      )
+      .select(`COALESCE(tx."referenceType", 'UNCATEGORIZED')`, "referenceType")
       .addSelect("COUNT(*)", "count")
       .addSelect("COALESCE(SUM(tx.amount), 0)", "total")
       .where("tx.type = :type", { type: params.type })

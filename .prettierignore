@@ -1,0 +1,18 @@
+# Tạo bởi: chuẩn hoá format để `pnpm format:check` (pre-commit hook) chạy được.
+# Prettier mặc định đã bỏ qua node_modules.
+
+# Build output
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Kết quả đo thực nghiệm (scripts/research/**): file đo + JSON kết quả của đợt
+# NCKH, không theo chuẩn format của code sản phẩm.
+scripts/research/
+
+# Sinh tự động / không phải source
+apps/*/public/sw.js
+apps/*/public/workbox-*.js
+apps/*/public/swe-worker-*.js

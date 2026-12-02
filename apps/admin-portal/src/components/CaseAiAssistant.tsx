@@ -953,9 +953,9 @@ function AnalysisCard({
             />
           </div>
           <p className="mt-1 text-[10.5px] leading-snug text-gray-600">
-            Cách đọc: <b>≥ 70%</b> là đủ chắc để đề xuất xử phạt ·{" "}
-            <b>40–69%</b> nên đối chiếu ảnh/dữ liệu trước khi duyệt ·{" "}
-            <b>&lt; 40%</b> chỉ nên coi là gợi ý.
+            Cách đọc: <b>≥ 70%</b> là đủ chắc để đề xuất xử phạt · <b>40–69%</b>{" "}
+            nên đối chiếu ảnh/dữ liệu trước khi duyệt · <b>&lt; 40%</b> chỉ nên
+            coi là gợi ý.
           </p>
           {suggestion.summary && (
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-700">
@@ -1371,7 +1371,10 @@ function AnalysisCard({
                   {suggestion.whatWouldChangeVerdict!.map((item, index) => (
                     <li key={`change-${index}`}>
                       Nếu có <b>{item.missingData}</b> → có thể đổi thành:{" "}
-                      <b>{VERDICT_LABEL[item.couldChangeTo] ?? item.couldChangeTo}</b>
+                      <b>
+                        {VERDICT_LABEL[item.couldChangeTo] ??
+                          item.couldChangeTo}
+                      </b>
                     </li>
                   ))}
                 </ul>
@@ -1472,8 +1475,8 @@ function AnalysisCard({
           {context?.imagePlan && (
             <p>
               <span className="font-semibold text-indigo-600">Ảnh đã gửi:</span>{" "}
-              ảnh giao hàng {context.imagePlan.deliveryProof ?? 0} · ảnh chuẩn món{" "}
-              {context.imagePlan.menuReference ?? 0} · ảnh khách gửi{" "}
+              ảnh giao hàng {context.imagePlan.deliveryProof ?? 0} · ảnh chuẩn
+              món {context.imagePlan.menuReference ?? 0} · ảnh khách gửi{" "}
               {context.imagePlan.reporter ?? 0} · ảnh quán gửi{" "}
               {context.imagePlan.respondent ?? 0} · ảnh đánh giá{" "}
               {context.imagePlan.review ?? 0}
@@ -1503,8 +1506,9 @@ function AnalysisCard({
           )}
           <p>
             <span className="font-semibold text-green-600">Đã dùng:</span>{" "}
-            {(suggestion.sourcesUsed ?? []).map(humanizeSourceLine).join("; ") ||
-              "—"}
+            {(suggestion.sourcesUsed ?? [])
+              .map(humanizeSourceLine)
+              .join("; ") || "—"}
           </p>
           <p>
             <span className="font-semibold text-red-500">Còn thiếu:</span>{" "}
@@ -2012,8 +2016,7 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
             >
               {source.available ? "CÓ" : isCritical ? "THIẾU⚠" : "KHÔNG"}
             </span>{" "}
-            {source.name}{" "}
-            <span className="text-gray-400">({source.id})</span>
+            {source.name} <span className="text-gray-400">({source.id})</span>
             {source.detail ? ` — ${source.detail}` : ""}
           </p>
         );

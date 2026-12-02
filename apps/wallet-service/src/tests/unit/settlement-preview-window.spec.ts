@@ -99,7 +99,6 @@ function buildHarness(options?: {
   };
 }
 
-
 describe("settleDaily({ dryRun }) — preview dùng cùng tập dòng với lô thật", () => {
   it("không period: dùng findAllPending (như cron 23:00), không lọc cửa sổ", async () => {
     // Dòng vừa được giải toả mang settleOn = 23:00 hôm nay = đúng biên `:end`.
@@ -385,4 +384,3 @@ describe("quyết toán — xem THEO ĐƠN (nhà hàng / tài xế / nền tản
     expect(res.summary.openDebtAfterTotal).toBeNull();
   });
 });
-

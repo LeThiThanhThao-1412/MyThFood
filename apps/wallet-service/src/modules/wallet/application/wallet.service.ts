@@ -2941,7 +2941,8 @@ export class WalletService {
           if (!e.kind) {
             // Dòng rất cũ chưa có `kind`: đoán theo chủ ví để không rơi khỏi
             // cột tiền tương ứng.
-            if (e.ownerType === OwnerType.MERCHANT) row.merchantAmount += amount;
+            if (e.ownerType === OwnerType.MERCHANT)
+              row.merchantAmount += amount;
             else if (e.ownerType === OwnerType.DRIVER)
               row.driverAmount += amount;
             else row.platformAmount += amount;
@@ -3003,9 +3004,7 @@ export class WalletService {
       const { firstEntryAt, ...rest } = r;
       return {
         ...rest,
-        openDebtAfter: parts.length
-          ? parts.reduce((s, v) => s + v, 0)
-          : null,
+        openDebtAfter: parts.length ? parts.reduce((s, v) => s + v, 0) : null,
         hasOpenDebtAfter: parts.some((v) => v > 0),
       };
     });
@@ -3021,8 +3020,7 @@ export class WalletService {
     return groupResults
       .filter(
         (g) =>
-          g.ownerType !== OwnerType.PLATFORM &&
-          g.ownerType !== OwnerType.TAX,
+          g.ownerType !== OwnerType.PLATFORM && g.ownerType !== OwnerType.TAX,
       )
       .reduce((s, g) => s + Math.max(0, Number(g.openDebtAfter) || 0), 0);
   }
@@ -3173,9 +3171,8 @@ export class WalletService {
         /** Lô lịch sử không còn số nợ tại thời điểm chạy. */
         openDebtAfterTotal: null,
         orderCount: orders.length,
-        ownerCount: new Set(
-          entries.map((e) => `${e.ownerType}:${e.ownerId}`),
-        ).size,
+        ownerCount: new Set(entries.map((e) => `${e.ownerType}:${e.ownerId}`))
+          .size,
       },
     };
   }

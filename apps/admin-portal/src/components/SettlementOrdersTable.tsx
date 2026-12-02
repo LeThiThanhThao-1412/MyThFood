@@ -412,7 +412,3 @@ export default function SettlementOrdersTable({
     </div>
   );
 }
-
-
-
-

@@ -384,9 +384,7 @@ export default function AdminSettlementPage() {
                               : "text-red-600"
                           }
                         >
-                          {runResult.summary.reconciled
-                            ? "KHỚP ✓"
-                            : "LỆCH ✗"}
+                          {runResult.summary.reconciled ? "KHỚP ✓" : "LỆCH ✗"}
                         </b>
                       </span>
                     )}
@@ -413,59 +411,63 @@ export default function AdminSettlementPage() {
                         : 0}{" "}
                       chủ ví
                     </summary>
-                  {Array.isArray(runResult.groups) &&
-                    runResult.groups.length > 0 && (
-                      <table className="w-full min-w-[640px] text-sm">
-                        <thead>
-                          <tr className="text-left text-xs text-gray-400 uppercase">
-                            <th className="py-2 pr-4">Chủ thể</th>
-                            <th className="py-2 pr-4 text-right">Doanh thu</th>
-                            <th className="py-2 pr-4 text-right">
-                              {runResult.status === "DRY_RUN"
-                                ? "Nợ đã thu (dự kiến)"
-                                : "Nợ đã thu"}
-                            </th>
-                            <th className="py-2 pr-4 text-right">
-                              {runResult.status === "DRY_RUN"
-                                ? "Nợ còn lại (dự kiến)"
-                                : "Nợ còn lại"}
-                            </th>
-                            <th className="py-2 text-right">Credit</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                          {runResult.groups.map((g: any, i: number) => (
-                            <tr key={i}>
-                              <td className="py-2 pr-4">
-                                <p className="font-medium">{g.ownerType}</p>
-                                <p className="text-xs text-gray-400">
-                                  {g.ownerId?.slice(0, 12)}
-                                </p>
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                {formatVnd(g.gross)}
-                              </td>
-                              <td className="py-2 pr-4 text-right text-orange-600">
-                                {formatVnd(g.recovered ?? 0)}
-                              </td>
-                              <td className="py-2 pr-4 text-right text-red-500">
-                                {formatVnd(g.openDebtAfter ?? g.openDebt ?? 0)}
-                              </td>
-                              <td className="py-2 text-right font-semibold text-green-600">
-                                {formatVnd(g.netCredit)}
-                                {g.netAfterRecovery != null &&
-                                  g.netAfterRecovery !== g.netCredit && (
-                                    <p className="text-[11px] font-normal text-gray-400">
-                                      Sau thu nợ:{" "}
-                                      {formatVnd(g.netAfterRecovery)}
-                                    </p>
-                                  )}
-                              </td>
+                    {Array.isArray(runResult.groups) &&
+                      runResult.groups.length > 0 && (
+                        <table className="w-full min-w-[640px] text-sm">
+                          <thead>
+                            <tr className="text-left text-xs text-gray-400 uppercase">
+                              <th className="py-2 pr-4">Chủ thể</th>
+                              <th className="py-2 pr-4 text-right">
+                                Doanh thu
+                              </th>
+                              <th className="py-2 pr-4 text-right">
+                                {runResult.status === "DRY_RUN"
+                                  ? "Nợ đã thu (dự kiến)"
+                                  : "Nợ đã thu"}
+                              </th>
+                              <th className="py-2 pr-4 text-right">
+                                {runResult.status === "DRY_RUN"
+                                  ? "Nợ còn lại (dự kiến)"
+                                  : "Nợ còn lại"}
+                              </th>
+                              <th className="py-2 text-right">Credit</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {runResult.groups.map((g: any, i: number) => (
+                              <tr key={i}>
+                                <td className="py-2 pr-4">
+                                  <p className="font-medium">{g.ownerType}</p>
+                                  <p className="text-xs text-gray-400">
+                                    {g.ownerId?.slice(0, 12)}
+                                  </p>
+                                </td>
+                                <td className="py-2 pr-4 text-right">
+                                  {formatVnd(g.gross)}
+                                </td>
+                                <td className="py-2 pr-4 text-right text-orange-600">
+                                  {formatVnd(g.recovered ?? 0)}
+                                </td>
+                                <td className="py-2 pr-4 text-right text-red-500">
+                                  {formatVnd(
+                                    g.openDebtAfter ?? g.openDebt ?? 0,
+                                  )}
+                                </td>
+                                <td className="py-2 text-right font-semibold text-green-600">
+                                  {formatVnd(g.netCredit)}
+                                  {g.netAfterRecovery != null &&
+                                    g.netAfterRecovery !== g.netCredit && (
+                                      <p className="text-[11px] font-normal text-gray-400">
+                                        Sau thu nợ:{" "}
+                                        {formatVnd(g.netAfterRecovery)}
+                                      </p>
+                                    )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                   </details>
                 </div>
               )}
@@ -661,7 +663,9 @@ export default function AdminSettlementPage() {
                     onClick={() => openBatchDetail(b.id)}
                     title="Bấm để xem chi tiết quyết toán ngày này"
                     className={`cursor-pointer transition ${
-                      batchDetailId === b.id ? "bg-orange-50/60" : "hover:bg-gray-50"
+                      batchDetailId === b.id
+                        ? "bg-orange-50/60"
+                        : "hover:bg-gray-50"
                     }`}
                   >
                     <td className="px-4 py-3 text-sm">
@@ -716,7 +720,6 @@ export default function AdminSettlementPage() {
               </tbody>
             </table>
           )}
-
         </div>
       </div>
 

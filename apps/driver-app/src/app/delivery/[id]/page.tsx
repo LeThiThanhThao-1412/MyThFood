@@ -447,7 +447,9 @@ export default function DeliveryPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setProofZoomUrl(order.deliveryProofPhotoUrl || "")}
+                  onClick={() =>
+                    setProofZoomUrl(order.deliveryProofPhotoUrl || "")
+                  }
                   title="Bấm để xem lớn"
                   className="block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b35]"
                 >
