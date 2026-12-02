@@ -4,6 +4,9 @@
   "description": "MyThFood - GrabFood-inspired food delivery platform monorepo",
   "scripts": {
     "build": "turbo run build",
+    "build:frontends": "pnpm --filter @mythfood/consumer-app --filter @mythfood/merchant-app --filter @mythfood/driver-app --filter @mythfood/admin-portal build",
+    "start:frontends": "pm2 start ecosystem.config.js",
+    "reload:frontends": "pm2 reload ecosystem.config.js",
     "dev": "turbo run dev --parallel",
     "dev:apps": "turbo run dev --parallel --filter=./apps/admin-portal --filter=./apps/consumer-app --filter=./apps/driver-app --filter=./apps/merchant-app",
     "lint": "turbo run lint",

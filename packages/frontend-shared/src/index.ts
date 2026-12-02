@@ -88,6 +88,7 @@ export type { MealPeriod } from "./utils/discovery";
 export { useAuth } from "./hooks/use-auth";
 export { useNotifications } from "./hooks/use-notifications";
 export { useChatUnread } from "./hooks/use-chat-unread";
+export { useWakeLock } from "./hooks/use-wake-lock";
 
 // Providers
 export { default as AuthProvider } from "./providers/AuthProvider";
@@ -122,6 +123,7 @@ export type {
   ImageLightboxItem,
   ImageLightboxProps,
 } from "./components/ImageLightbox";
+export { default as InstallPrompt } from "./components/InstallPrompt";
 // MapView is NOT re-exported here because it imports maplibre-gl (which needs a
 // browser/WebGL context and accesses `window`) and would break SSR for ALL pages
 // that import anything from this package.

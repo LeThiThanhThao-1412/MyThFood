@@ -17,6 +17,10 @@ build/
 *.env
 .env.*
 !.env.example
+# Mẫu cấu hình production phải được commit: chúng KHÔNG chứa secret, và
+# deploy/vps/preflight.sh kiểm tra sự tồn tại của apps/*/.env.production.
+!apps/*/.env.example
+!apps/*/.env.production.example
 
 # IDE
 .vscode/
@@ -83,3 +87,11 @@ docker/*
 # Kết quả đo thực nghiệm: dữ liệu thô rất lớn (k6.json ~10 MB/run) — chỉ giữ .gitkeep
 logs/*
 !logs/.gitkeep
+
+# PWA — service worker sinh lúc build bởi @ducanh2912/next-pwa
+apps/*/public/sw.js
+apps/*/public/sw.js.map
+apps/*/public/workbox-*.js
+apps/*/public/workbox-*.js.map
+apps/*/public/swe-worker-*.js
+apps/*/public/fallback-*.js

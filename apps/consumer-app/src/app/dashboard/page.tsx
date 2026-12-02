@@ -13,6 +13,7 @@ import {
   useSearchHistoryStore,
   FOOD_CATEGORIES,
   LocationGate,
+  InstallPrompt,
   canAccessApp,
   haversineKm,
   NotificationBell,
@@ -1163,6 +1164,9 @@ export default function DashboardPage() {
 
         {/* Mini floating card theo dõi các đơn đang xử lý/giao */}
         <FloatingOrderCard orders={activeOrders} />
+
+        {/* PWA: mời cài app vào màn hình chính (tự ẩn khi đã cài/để sau) */}
+        <InstallPrompt appName="MyThFood" />
 
         <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto hidden lg:block">
           <div className="max-w-[1920px] mx-auto px-6 text-center text-xs">

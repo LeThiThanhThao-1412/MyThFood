@@ -6,8 +6,10 @@ import {
   canAccessApp,
   useAuthStore,
   useLocationStore,
+  useWakeLock,
   type GeoFix,
 } from "@mythfood/frontend-shared";
+
 import { useDriverLocationStream } from "@/hooks/use-driver-location-stream";
 
 // ============================================================================
@@ -78,6 +80,9 @@ export default function DriverLocationTracker() {
     (Array.isArray(driver?.currentOrderIds) &&
       driver.currentOrderIds.length > 0);
 
+  // Giữ màn hình sáng khi đang giao đơn — iOS dừng watchPosition khi màn hình tắt.
+  const wakeLock = useWakeLock(isDelivering);
+
   useDriverLocationStream({
     driverId: driver?.id ?? null,
     enabled: isOnline,
@@ -85,6 +90,16 @@ export default function DriverLocationTracker() {
     token,
     onFix: handleFix,
   });
+
+  // Trình duyệt không cấp được Screen Wake Lock (iOS cũ / pin yếu) → nhắc tài xế
+  // giữ app ở tiền cảnh, tránh việc khách mất dấu GPS giữa đường.
+  if (isDelivering && !wakeLock.active) {
+    return (
+      <div className="fixed inset-x-3 top-2 z-[130] rounded-xl bg-[#1a1a2e]/90 px-3 py-2 text-center text-[11px] font-medium leading-4 text-white shadow-lg lg:hidden">
+        Đang giao đơn: giữ app mở để khách theo dõi GPS liên tục.
+      </div>
+    );
+  }
 
   return null;
 }

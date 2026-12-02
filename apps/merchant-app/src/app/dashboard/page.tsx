@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { merchantApi, orderApi } from "@mythfood/api-client";
-import { useAuthStore, canAccessApp } from "@mythfood/frontend-shared";
+import {
+  useAuthStore,
+  canAccessApp,
+  InstallPrompt,
+} from "@mythfood/frontend-shared";
+
 import MerchantShell from "@/components/MerchantShell";
 import OrderDetailDrawer from "@/components/OrderDetailDrawer";
 
@@ -702,6 +707,14 @@ export default function MerchantDashboardPage() {
       <OrderDetailDrawer
         orderId={selectedId}
         onClose={() => setSelectedId(null)}
+      />
+
+      {/* PWA: mời chủ quán cài app để nghe tiếng chuông đơn mới kể cả khi đóng tab */}
+      <InstallPrompt
+        appName="MyThFood Merchant"
+        accent="green"
+        icon="🏪"
+        description="Cài để mở nhanh và không bỏ lỡ đơn hàng mới."
       />
     </MerchantShell>
   );

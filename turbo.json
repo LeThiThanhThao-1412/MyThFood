@@ -4,7 +4,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**",
+        "public/sw.js",
+        "public/workbox-*.js",
+        "public/swe-worker-*.js",
+        "public/fallback-*.js"
+      ]
     },
     "dev": {
       "cache": false,
