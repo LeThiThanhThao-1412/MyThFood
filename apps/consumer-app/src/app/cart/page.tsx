@@ -57,10 +57,10 @@ export default function CartPage() {
   const cartCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       {/* ===== TOP NAVBAR ===== */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
@@ -86,7 +86,7 @@ export default function CartPage() {
       </header>
 
       {/* ===== MAIN ===== */}
-      <main className="max-w-[1280px] mx-auto px-6 py-6">
+      <main className="w-full min-w-0 max-w-[1280px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {items.length === 0 ? (
           <div className="flex items-center justify-center min-h-[60vh]">
             <div className="text-center bg-white rounded-2xl shadow-sm p-10 sm:p-12 max-w-md w-full">
@@ -349,7 +349,7 @@ export default function CartPage() {
       </main>
 
       <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto hidden lg:block">
-        <div className="max-w-[1280px] mx-auto px-6 text-center text-xs">
+        <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 text-center text-xs">
           © {new Date().getFullYear()} MyThFood · Nền tảng giao đồ ăn hàng đầu
           Việt Nam
         </div>

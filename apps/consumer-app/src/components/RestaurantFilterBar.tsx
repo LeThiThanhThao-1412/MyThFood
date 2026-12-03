@@ -72,7 +72,7 @@ export default function RestaurantFilterBar({
   return (
     <div className="mb-6 space-y-3">
       {/* ===== Row 1: quick filters + sort ===== */}
-      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1 items-center">
+      <div className="flex gap-2 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar pb-1 items-center">
         {/* Near me */}
         <button
           type="button"

@@ -499,9 +499,9 @@ export default function DeliveryPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] max-w-[1400px] mx-auto pb-28 w-full">
-      <header className="bg-[#1a1a2e] px-4 sm:px-6 py-4 text-white sticky top-0 z-[60]">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
+    <div className="min-h-screen w-full max-w-[1400px] mx-auto pb-28 overflow-x-clip bg-[#f0f2f5]">
+      <header className="w-full bg-[#1a1a2e] px-3 sm:px-6 py-3 sm:py-4 text-white sticky top-0 z-[60]">
+        <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-2">
           <Link href="/dashboard" className="text-white/60 text-lg">
             ←
           </Link>
@@ -516,7 +516,7 @@ export default function DeliveryPage() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <main className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
         {/* Trạng thái hiện tại */}
         <div className="bg-gradient-to-br from-[#1a1a2e] to-[#2d2d44] rounded-2xl p-5 text-white">
           <div className="flex items-center justify-between">
@@ -1061,7 +1061,7 @@ export default function DeliveryPage() {
 
       {/* Nút hành động của bước hiện tại */}
       {stageMeta.actionLabel && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-5xl bg-white border-t border-gray-100 px-4 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-[70]">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-5xl bg-white border-t border-gray-100 px-3 sm:px-4 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-[70]">
           {stage === "DELIVERING" && (
             <button
               onClick={() =>

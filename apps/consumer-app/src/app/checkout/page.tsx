@@ -964,10 +964,10 @@ function CheckoutContent() {
 
   // ─── MAIN CHECKOUT FORM ───────────────────────────
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       {/* Navbar */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/cart"
@@ -996,7 +996,7 @@ function CheckoutContent() {
         </div>
       </header>
 
-      <main className="max-w-[1280px] mx-auto px-6 py-6">
+      <main className="w-full min-w-0 max-w-[1280px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <div className="grid lg:grid-cols-3 gap-6">
           {/* LEFT */}
           <div className="lg:col-span-2 space-y-6">
@@ -1905,7 +1905,7 @@ function CheckoutContent() {
       </main>
 
       <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto hidden lg:block">
-        <div className="max-w-[1280px] mx-auto px-6 text-center text-xs">
+        <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 text-center text-xs">
           © {new Date().getFullYear()} MyThFood · Nền tảng giao đồ ăn hàng đầu
           Việt Nam
         </div>

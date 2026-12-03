@@ -45,7 +45,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi">
-      <body className={inter.className}>
+      <body className={`${inter.className} w-full max-w-full overflow-x-clip`}>
         <AuthProvider>
           <DriverLocationTracker />
           {children}

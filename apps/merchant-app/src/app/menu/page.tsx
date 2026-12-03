@@ -427,7 +427,7 @@ export default function MenuPage() {
             </span>
           ))}
         </div>
-        <div className="flex gap-2 w-full">
+        <div className="flex flex-col sm:flex-row gap-2 w-full">
           <input
             value={newCategoryName}
             onChange={(e) => setNewCategoryName(e.target.value)}
@@ -435,11 +435,11 @@ export default function MenuPage() {
               if (e.key === "Enter") handleAddCategory();
             }}
             placeholder="Tên danh mục mới (VD: Trà sữa)"
-            className="min-w-0 flex-1 bg-gray-50 rounded-xl px-3 sm:px-4 py-2.5 text-sm border outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-3 sm:px-4 py-2.5 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={handleAddCategory}
-            className="shrink-0 whitespace-nowrap bg-[#ff6b35] text-white px-3 sm:px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
+            className="w-full sm:w-auto shrink-0 whitespace-nowrap bg-[#ff6b35] text-white px-3 sm:px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
           >
             + Thêm
           </button>
@@ -571,7 +571,9 @@ export default function MenuPage() {
                   🍽️
                 </div>
               )}
-              <p className="text-sm font-semibold truncate">{item.name}</p>
+              <p className="text-sm font-semibold line-clamp-2 break-words leading-snug">
+                {item.name}
+              </p>
               <p className="text-sm font-bold text-[#ff6b35]">
                 {item.price?.toLocaleString("vi-VN")}₫
               </p>

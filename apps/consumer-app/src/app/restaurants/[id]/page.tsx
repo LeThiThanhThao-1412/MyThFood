@@ -333,13 +333,13 @@ export default function RestaurantDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f0f2f5]">
-        <header className="bg-white shadow-sm sticky top-0 z-50">
-          <div className="max-w-[1920px] mx-auto px-6 h-16 flex items-center">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5]">
+        <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+          <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 h-16 flex items-center">
             <div className="h-5 bg-gray-200 rounded w-48 animate-pulse" />
           </div>
         </header>
-        <div className="max-w-[1920px] mx-auto px-6 py-6">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
           <div className="bg-white rounded-2xl shadow-sm p-6 mb-6 animate-pulse">
             <div className="h-7 bg-gray-200 rounded w-1/3 mb-3" />
             <div className="h-4 bg-gray-200 rounded w-1/2 mb-2" />
@@ -382,13 +382,13 @@ export default function RestaurantDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       {/* ===== TOP NAVBAR ===== */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-[1920px] mx-auto px-6">
-          <div className="flex items-center justify-between h-16 gap-4">
+      <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6">
+          <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
             {/* Left: Back + Restaurant name */}
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <Link
                 href="/restaurants"
                 className="text-gray-400 hover:text-[#ff6b35] text-lg transition shrink-0"
@@ -401,7 +401,7 @@ export default function RestaurantDetailPage() {
             </div>
 
             {/* Right */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               {isAuthenticated ? (
                 <>
                   <button
@@ -446,10 +446,10 @@ export default function RestaurantDetailPage() {
       {/* ===== MAIN ===== */}
       {/* w-full: tránh flex item (cột flex-col) bị tính bề rộng theo fit-content
           của dải tab danh mục thực đơn / giá tiền (whitespace-nowrap). */}
-      <main className="w-full max-w-[1920px] mx-auto px-6 py-6">
+      <main className="w-full min-w-0 max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {/* Restaurant Info Card */}
         <div
-          className={`rounded-2xl p-6 sm:p-8 text-white shadow-lg mb-6 relative overflow-hidden ${merchant.coverImageUrl ? "" : "bg-gradient-to-br from-[#f093fb] to-[#f5576c]"}`}
+          className={`rounded-2xl p-4 sm:p-8 text-white shadow-lg mb-6 relative overflow-hidden ${merchant.coverImageUrl ? "" : "bg-gradient-to-br from-[#f093fb] to-[#f5576c]"}`}
           style={
             merchant.coverImageUrl
               ? {
@@ -580,7 +580,7 @@ export default function RestaurantDetailPage() {
 
               {/* Category tabs: Flash Sale (nếu có) → Tất cả → từng danh mục */}
               {menu.length > 0 && (
-                <div className="flex gap-2 mb-5 overflow-x-auto hide-scrollbar pb-1">
+                <div className="flex gap-2 mb-5 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar pb-1">
                   {categoryTabs.map((tab) => {
                     const active = activeCategoryKey === tab.key;
                     return (
@@ -881,7 +881,7 @@ export default function RestaurantDetailPage() {
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
 
       <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto hidden lg:block">
-        <div className="max-w-[1920px] mx-auto px-6 text-center text-xs">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 text-center text-xs">
           © {new Date().getFullYear()} MyThFood · Nền tảng giao đồ ăn hàng đầu
           Việt Nam
         </div>

@@ -171,8 +171,8 @@ export default function AdminDriversPage() {
             🛵 Chưa có tài xế nào đăng ký
           </div>
         ) : (
-          <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-            <table className="w-full">
+          <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-xl shadow-sm">
+            <table className="w-full min-w-[560px]">
               <thead className="bg-gray-50 border-b">
                 <tr>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase">

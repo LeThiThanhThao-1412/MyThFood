@@ -131,8 +131,8 @@ export default function AdminPriceManagementPage() {
             </div>
 
             {tab === "history" && (
-              <div className="bg-white rounded-2xl shadow-sm p-5 overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-2xl shadow-sm p-3 sm:p-5">
+                <table className="w-full min-w-[640px] text-sm">
                   <thead>
                     <tr className="text-left text-gray-400 border-b">
                       <th className="py-2 pr-3">Món</th>

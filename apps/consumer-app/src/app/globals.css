@@ -50,6 +50,14 @@
       overflow-x: hidden;
     }
   }
+
+  /* Ảnh / iframe không được rộng hơn khung cha (gây tràn ngang). */
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
 }
 
 /* Hide scrollbar for category scroll */

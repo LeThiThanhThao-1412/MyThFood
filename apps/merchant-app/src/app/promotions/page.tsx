@@ -217,12 +217,12 @@ export default function MerchantPromotionsPage() {
             value={form.code}
             onChange={(e) => set("code", e.target.value)}
             placeholder="Mã (VD: SALE20)"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <select
             value={form.target}
             onChange={(e) => set("target", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           >
             <option value="FOOD">Giảm toàn bộ món ăn</option>
             <option value="ITEM">Giảm món cụ thể</option>
@@ -232,7 +232,7 @@ export default function MerchantPromotionsPage() {
             <select
               value={form.menuItemId}
               onChange={(e) => set("menuItemId", e.target.value)}
-              className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+              className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
             >
               <option value="">Chọn món áp dụng...</option>
               {menuItems.map((mi: any) => (
@@ -245,7 +245,7 @@ export default function MerchantPromotionsPage() {
           <select
             value={form.type}
             onChange={(e) => set("type", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           >
             <option value="PERCENT">Phần trăm (%)</option>
             <option value="FIXED">Số tiền cố định (đ)</option>
@@ -259,47 +259,47 @@ export default function MerchantPromotionsPage() {
                 ? "Giá trị % (VD: 20)"
                 : "Số tiền (VD: 20000)"
             }
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="number"
             value={form.minOrderValue}
             onChange={(e) => set("minOrderValue", e.target.value)}
             placeholder="Đơn tối thiểu (đ)"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="number"
             value={form.maxDiscount}
             onChange={(e) => set("maxDiscount", e.target.value)}
             placeholder="Giảm tối đa (đ)"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="datetime-local"
             value={form.startAt}
             onChange={(e) => set("startAt", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="datetime-local"
             value={form.endAt}
             onChange={(e) => set("endAt", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="number"
             value={form.usageLimit}
             onChange={(e) => set("usageLimit", e.target.value)}
             placeholder="Giới hạn lượt dùng"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="number"
             value={form.usageLimitPerUser}
             onChange={(e) => set("usageLimitPerUser", e.target.value)}
             placeholder="Giới hạn / người"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
         </div>
         <button

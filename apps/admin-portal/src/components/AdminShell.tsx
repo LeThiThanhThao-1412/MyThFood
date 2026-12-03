@@ -100,9 +100,9 @@ export default function AdminShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
-      <header className="bg-[#1a1a2e] text-white sticky top-0 z-40 shadow">
-        <div className="max-w-[1400px] mx-auto px-4 py-3 flex items-center justify-between gap-3">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
+      <header className="w-full bg-[#1a1a2e] text-white sticky top-0 z-40 shadow">
+        <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <span className="text-xl font-extrabold">
               MyTh<span className="text-[#ff6b35]">Food</span>
@@ -128,7 +128,7 @@ export default function AdminShell({
             </button>
           </div>
         </div>
-        <nav className="max-w-[1400px] mx-auto px-2 pt-2 pb-2 flex gap-1 overflow-x-auto">
+        <nav className="w-full max-w-[1400px] mx-auto px-2 pt-2 pb-2 flex gap-1 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar">
           {ADMIN_NAV.map((n) => {
             const count = badgeFor(n.href);
             return (
@@ -153,14 +153,16 @@ export default function AdminShell({
         </nav>
       </header>
 
-      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 py-6">
+      <main className="flex-1 w-full min-w-0 max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {title && (
-          <h1 className="text-xl font-bold text-gray-800 mb-4">{title}</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-gray-800 mb-4 break-words">
+            {title}
+          </h1>
         )}
         {children}
       </main>
 
-      <footer className="border-t border-gray-200 bg-white mt-6">
+      <footer className="w-full border-t border-gray-200 bg-white mt-6">
         <div className="max-w-[1400px] mx-auto px-4 py-4 text-center text-xs text-gray-400">
           © {new Date().getFullYear()} MyThFood Admin Portal · Hệ thống quản trị
           giao đồ ăn

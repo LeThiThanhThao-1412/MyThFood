@@ -186,13 +186,13 @@ export default function MerchantWalletPage() {
         <p className="text-xs text-gray-400 mb-3">
           Số dư tối thiểu để rút: 100.000đ
         </p>
-        <div className="flex gap-2 mb-2">
+        <div className="flex flex-col sm:flex-row gap-2.5 mb-2">
           <input
             type="number"
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
             placeholder="Tối thiểu 100.000đ"
-            className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={async () => {
@@ -216,7 +216,7 @@ export default function MerchantWalletPage() {
                 setWithdrawStatus("❌ " + (err.message || "Lỗi rút tiền"));
               }
             }}
-            className="bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
+            className="w-full sm:w-auto shrink-0 bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
           >
             Rút tiền
           </button>

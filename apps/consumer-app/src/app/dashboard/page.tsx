@@ -393,10 +393,10 @@ export default function DashboardPage() {
   return (
     <>
       <LocationGate />
-      <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
         {/* ===== TOP NAVBAR ===== */}
-        <header className="bg-white shadow-sm sticky top-0 z-50">
-          <div className="max-w-[1920px] mx-auto px-3 sm:px-6">
+        <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+          <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6">
             <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
               {/* Logo */}
               <Link
@@ -531,7 +531,7 @@ export default function DashboardPage() {
         {/* w-full: là flex item của cột flex-col — nếu để bề rộng auto, fit-content
             của dải danh mục / flash sale (shrink-0) sẽ kéo cả trang rộng hơn
             viewport và gây kéo ngang. */}
-        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <div className="w-full min-w-0 max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
           {/* Mobile search */}
           <form
             onSubmit={(e) => {
@@ -639,7 +639,7 @@ export default function DashboardPage() {
                   </button>
                 )}
               </div>
-              <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-1">
+              <div className="flex gap-3 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar pb-1">
                 {flashSaleItems.map((it: any) => {
                   const remaining = Math.max(
                     0,

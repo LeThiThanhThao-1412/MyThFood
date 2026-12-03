@@ -259,8 +259,8 @@ export default function SettlementOrdersTable({
 
       {/* ───────── Bảng theo đơn ───────── */}
       <div className="border border-gray-100 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-gray-50 border-b">
               <tr>
                 <th className="text-left px-3 py-2.5 text-xs font-semibold text-gray-400 uppercase">

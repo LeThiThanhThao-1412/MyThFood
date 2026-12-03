@@ -293,18 +293,18 @@ export default function MerchantDashboardPage() {
               tài khoản được kích hoạt.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-sm text-gray-500 mb-6">
-            <div className="bg-gray-50 rounded-xl p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-sm text-gray-500 mb-6">
+            <div className="bg-gray-50 rounded-xl p-3 min-w-0">
               <p className="font-medium text-gray-700">Tên</p>
-              <p>{merchant.name}</p>
+              <p className="break-words">{merchant.name}</p>
             </div>
-            <div className="bg-gray-50 rounded-xl p-3">
+            <div className="bg-gray-50 rounded-xl p-3 min-w-0">
               <p className="font-medium text-gray-700">Địa chỉ</p>
-              <p>{merchant.address}</p>
+              <p className="break-words">{merchant.address}</p>
             </div>
-            <div className="bg-gray-50 rounded-xl p-3">
+            <div className="bg-gray-50 rounded-xl p-3 min-w-0">
               <p className="font-medium text-gray-700">SĐT</p>
-              <p>{merchant.phone}</p>
+              <p className="break-words">{merchant.phone}</p>
             </div>
           </div>
         </div>
@@ -501,7 +501,7 @@ export default function MerchantDashboardPage() {
                     </div>
 
                     {/* Tablet/Desktop (>= sm): giữ bảng đầy đủ cột. */}
-                    <div className="hidden sm:block overflow-x-auto">
+                    <div className="hidden sm:block w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-gray-100 text-left">
@@ -650,125 +650,108 @@ export default function MerchantDashboardPage() {
                 <p className="text-gray-400">Chưa có đơn hàng nào</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-100 text-left">
-                      <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
-                        Mã đơn
-                      </th>
-                      <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2 hidden sm:table-cell">
-                        Địa chỉ
-                      </th>
-                      <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
-                        Tổng tiền
-                      </th>
-                      <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
-                        Trạng thái
-                      </th>
-                      <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2 text-right">
-                        Thao tác
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {orders.map((o: any) => {
-                      const badge =
-                        STATUS_BADGES[o.status] || STATUS_BADGES.PENDING;
-                      return (
-                        <tr
-                          key={o.id}
-                          onClick={(e) => {
-                            if ((e.target as HTMLElement).closest("button"))
-                              return;
-                            setSelectedId(o.id);
-                          }}
-                          className="hover:bg-gray-50/50 transition cursor-pointer"
-                        >
-                          <td className="py-3 px-2 font-semibold">
+              <>
+                {/* Mobile (< sm): card dọc 2 hàng — thao tác bằng một tay,
+                    không phải vuốt ngang bảng. */}
+                <div className="sm:hidden space-y-2">
+                  {orders.map((o: any) => {
+                    const badge =
+                      STATUS_BADGES[o.status] || STATUS_BADGES.PENDING;
+                    return (
+                      <div
+                        key={o.id}
+                        onClick={() => setSelectedId(o.id)}
+                        className="rounded-xl border border-gray-100 bg-gray-50/70 p-3 active:bg-gray-100 transition cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-[#1a1a2e] truncate">
                             #{o.id?.slice(0, 8)}
-                          </td>
-                          <td className="py-3 px-2 text-gray-500 hidden sm:table-cell max-w-[150px] truncate">
-                            {o.deliveryAddress || "—"}
-                          </td>
-                          <td className="py-3 px-2 font-bold text-[#ff6b35]">
+                          </span>
+                          <span
+                            className={`shrink-0 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#ff6b35] whitespace-nowrap">
                             {toNum(o.totalAmount).toLocaleString("vi-VN")}₫
-                          </td>
-                          <td className="py-3 px-2">
-                            <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${badge.cls}`}
-                            >
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td className="py-3 px-2 text-right">
-                            {o.status === "PENDING" ? (
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    await orderApi.confirm(o.id);
-                                    setOrders(
-                                      orders.map((x) =>
-                                        x.id === o.id
-                                          ? { ...x, status: "CONFIRMED" }
-                                          : x,
-                                      ),
-                                    );
-                                  } catch {}
-                                }}
-                                className="bg-[#ff6b35] text-white text-xs px-3 py-1.5 rounded-lg hover:bg-orange-600 transition font-medium"
+                          </span>
+                          <OrderAction
+                            order={o}
+                            onStatusChange={changeOrderStatus}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet/Desktop (>= sm): giữ bảng đầy đủ cột. */}
+                <div className="hidden sm:block w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-100 text-left">
+                        <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
+                          Mã đơn
+                        </th>
+                        <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2 hidden sm:table-cell">
+                          Địa chỉ
+                        </th>
+                        <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
+                          Tổng tiền
+                        </th>
+                        <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2">
+                          Trạng thái
+                        </th>
+                        <th className="pb-3 font-semibold text-gray-400 text-xs uppercase tracking-wider px-2 text-right">
+                          Thao tác
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {orders.map((o: any) => {
+                        const badge =
+                          STATUS_BADGES[o.status] || STATUS_BADGES.PENDING;
+                        return (
+                          <tr
+                            key={o.id}
+                            onClick={(e) => {
+                              if ((e.target as HTMLElement).closest("button"))
+                                return;
+                              setSelectedId(o.id);
+                            }}
+                            className="hover:bg-gray-50/50 transition cursor-pointer"
+                          >
+                            <td className="py-3 px-2 font-semibold">
+                              #{o.id?.slice(0, 8)}
+                            </td>
+                            <td className="py-3 px-2 text-gray-500 hidden sm:table-cell max-w-[150px] truncate">
+                              {o.deliveryAddress || "—"}
+                            </td>
+                            <td className="py-3 px-2 font-bold text-[#ff6b35]">
+                              {toNum(o.totalAmount).toLocaleString("vi-VN")}₫
+                            </td>
+                            <td className="py-3 px-2">
+                              <span
+                                className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${badge.cls}`}
                               >
-                                Xác nhận
-                              </button>
-                            ) : o.status === "CONFIRMED" ? (
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    await orderApi.preparing(o.id);
-                                    setOrders(
-                                      orders.map((x) =>
-                                        x.id === o.id
-                                          ? { ...x, status: "PREPARING" }
-                                          : x,
-                                      ),
-                                    );
-                                  } catch {}
-                                }}
-                                className="bg-[#1976d2] text-white text-xs px-3 py-1.5 rounded-lg hover:bg-blue-700 transition font-medium"
-                              >
-                                Chuẩn bị
-                              </button>
-                            ) : o.status === "PREPARING" ? (
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    await orderApi.ready(o.id);
-                                    setOrders(
-                                      orders.map((x) =>
-                                        x.id === o.id
-                                          ? {
-                                              ...x,
-                                              status: "READY_FOR_PICKUP",
-                                            }
-                                          : x,
-                                      ),
-                                    );
-                                  } catch {}
-                                }}
-                                className="bg-[#2ecc71] text-white text-xs px-3 py-1.5 rounded-lg hover:bg-green-600 transition font-medium"
-                              >
-                                Sẵn sàng
-                              </button>
-                            ) : (
-                              <span className="text-xs text-gray-400">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                                {badge.label}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2 text-right">
+                              <OrderAction
+                                order={o}
+                                onStatusChange={changeOrderStatus}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}

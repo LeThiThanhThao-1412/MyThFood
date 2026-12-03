@@ -126,7 +126,7 @@ export default function OrdersPage() {
   return (
     <ConsumerShell title="📦 Đơn hàng" backHref="/dashboard">
       {/* Filter tabs */}
-      <div className="flex gap-2 mb-5 overflow-x-auto hide-scrollbar pb-1">
+      <div className="flex gap-2 mb-5 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar pb-1">
         {[
           { key: "ALL", label: "Tất cả" },
           { key: "ACTIVE", label: "Đang xử lý" },
@@ -136,7 +136,7 @@ export default function OrdersPage() {
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
+            className={`shrink-0 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
               filter === f.key
                 ? "bg-[#ff6b35] text-white shadow-md"
                 : "bg-white text-gray-500 border border-gray-100"
@@ -220,9 +220,11 @@ export default function OrdersPage() {
                     .join(", ")}
                 </div>
                 {o.deliveryAddress && (
-                  <div className="text-xs text-gray-400 mt-1.5 flex items-center gap-1">
-                    <span>📍</span>
-                    <span className="truncate">{o.deliveryAddress}</span>
+                  <div className="text-xs text-gray-400 mt-1.5 flex items-start gap-1 min-w-0">
+                    <span className="shrink-0">📍</span>
+                    <span className="min-w-0 line-clamp-2 break-words">
+                      {o.deliveryAddress}
+                    </span>
                   </div>
                 )}
                 <button

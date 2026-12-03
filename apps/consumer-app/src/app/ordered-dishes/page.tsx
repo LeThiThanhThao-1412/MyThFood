@@ -222,7 +222,7 @@ export default function OrderedDishesPage() {
                   <p className="text-sm font-semibold text-gray-800 line-clamp-2">
                     {d.name}
                   </p>
-                  <p className="text-xs text-gray-400 truncate mt-0.5">
+                  <p className="text-xs text-gray-400 line-clamp-2 break-words mt-0.5">
                     {merchantNameById.get(d.merchantId) || "Nhà hàng"}
                   </p>
                   <button

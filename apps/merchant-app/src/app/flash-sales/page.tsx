@@ -303,19 +303,19 @@ export default function MerchantFlashSalesPage() {
             value={form.title}
             onChange={(e) => setSale("title", e.target.value)}
             placeholder="Tên chiến dịch (VD: Sale giờ trưa)"
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="datetime-local"
             value={form.startAt}
             onChange={(e) => setSale("startAt", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
           <input
             type="datetime-local"
             value={form.endAt}
             onChange={(e) => setSale("endAt", e.target.value)}
-            className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
           />
         </div>
 
@@ -348,7 +348,7 @@ export default function MerchantFlashSalesPage() {
                   onChange={(e) =>
                     setRow(r.key, "discountType", e.target.value)
                   }
-                  className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+                  className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
                 >
                   <option value="PERCENT">Giảm %</option>
                   <option value="FIXED_PRICE">Giá cố định</option>
@@ -360,7 +360,7 @@ export default function MerchantFlashSalesPage() {
                   placeholder={
                     r.discountType === "PERCENT" ? "% giảm" : "Giá sale"
                   }
-                  className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+                  className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
                 />
                 <input
                   type="number"
@@ -369,7 +369,7 @@ export default function MerchantFlashSalesPage() {
                     setRow(r.key, "totalQuantity", e.target.value)
                   }
                   placeholder="Suất bán"
-                  className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+                  className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
                 />
                 <input
                   type="number"
@@ -378,7 +378,7 @@ export default function MerchantFlashSalesPage() {
                     setRow(r.key, "limitPerUser", e.target.value)
                   }
                   placeholder="Limit/khách"
-                  className="border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
+                  className="w-full min-w-0 border rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff6b35]"
                 />
                 <div className="flex items-center gap-2">
                   {mi && salePrice != null && (
@@ -503,10 +503,10 @@ export default function MerchantFlashSalesPage() {
                           className="flex items-center justify-between gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2 flex-wrap"
                         >
                           <div className="min-w-0 flex-1">
-                            <span className="truncate font-medium">
+                            <span className="block break-words line-clamp-2 font-medium">
                               {it.menuItemName || "Món"}
                             </span>
-                            <span className="ml-2 text-xs whitespace-nowrap">
+                            <span className="mt-0.5 block text-xs">
                               <span className="line-through text-gray-400">
                                 {toNum(it.originalPrice).toLocaleString(
                                   "vi-VN",

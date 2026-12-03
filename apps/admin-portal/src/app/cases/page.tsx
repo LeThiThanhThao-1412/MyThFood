@@ -2573,11 +2573,11 @@ export default function AdminCasesPage() {
 
         {tab === "penalties" && (
           <div className="space-y-4">
-            <div className="bg-white rounded-2xl shadow-sm p-4 flex items-center gap-2">
+            <div className="bg-white rounded-2xl shadow-sm p-3 sm:p-4 flex flex-wrap items-center gap-2">
               <select
                 value={pStatus}
                 onChange={(e) => setPStatus(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white"
+                className="min-w-0 max-w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white"
               >
                 <option value="">Tất cả trạng thái</option>
                 <option value="ISSUED">Vừa ban hành</option>
@@ -2594,8 +2594,8 @@ export default function AdminCasesPage() {
               )}
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-              <table className="w-full text-sm">
+            <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-2xl shadow-sm">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-gray-50 border-b">
                   <tr>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase">

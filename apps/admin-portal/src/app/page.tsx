@@ -620,13 +620,13 @@ export default function AdminDashboardPage() {
                         Chưa có dữ liệu doanh thu
                       </p>
                     ) : (
-                      <div className="flex items-end gap-2 h-[170px] pt-2">
+                      <div className="flex items-end gap-1.5 sm:gap-2 h-[170px] pt-2">
                         {weeklyRevenue.map((val, i) => (
                           <div
                             key={i}
-                            className="flex-1 flex flex-col items-center justify-end h-full"
+                            className="flex-1 min-w-0 flex flex-col items-center justify-end h-full"
                           >
-                            <span className="text-[10px] font-semibold text-[#1a1a2e] mb-1">
+                            <span className="w-full text-center text-[9px] sm:text-[10px] font-semibold text-[#1a1a2e] mb-1 truncate">
                               {val > 0 ? formatVnd(val) : ""}
                             </span>
                             <div
@@ -741,8 +741,8 @@ export default function AdminDashboardPage() {
                     </div>
                   ))}
                 </div>
-                <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-                  <table className="w-full">
+                <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-2xl shadow-sm">
+                  <table className="w-full min-w-[560px]">
                     <thead className="bg-gray-50/80 border-b border-gray-100">
                       <tr>
                         <th className="text-left px-4 sm:px-6 py-3.5 text-xs font-semibold text-gray-400 uppercase tracking-wider">
@@ -877,8 +877,8 @@ export default function AdminDashboardPage() {
                     </p>
                   </div>
                 ) : (
-                  <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-                    <table className="w-full">
+                  <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-2xl shadow-sm">
+                    <table className="w-full min-w-[560px]">
                       <thead className="bg-gray-50/80 border-b border-gray-100">
                         <tr>
                           <th className="text-left px-4 sm:px-6 py-3.5 text-xs font-semibold text-gray-400 uppercase tracking-wider">

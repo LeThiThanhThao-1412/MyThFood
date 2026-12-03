@@ -262,7 +262,7 @@ export default function MerchantShell({
         {children}
       </main>
 
-      <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto">
+      <footer className="w-full bg-[#1a1a2e] text-white/60 py-6 mt-auto">
         <div className="max-w-[1600px] mx-auto px-4 text-center text-xs">
           © {new Date().getFullYear()} MyThFood Merchant · Nền tảng giao đồ ăn
           hàng đầu Việt Nam

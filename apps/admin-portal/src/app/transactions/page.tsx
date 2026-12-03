@@ -237,8 +237,8 @@ function TxTable({
   }
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+        <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wide text-gray-400">
               <th className="py-2 pr-3 font-semibold">Thời gian</th>
@@ -323,8 +323,8 @@ function LoanTable({
     return <EmptyTable text="Không có khoản cho mượn nào trong kỳ." />;
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+      <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wide text-gray-400">
             <th className="py-2 pr-3 font-semibold">Thời gian</th>

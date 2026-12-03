@@ -271,13 +271,13 @@ export default function RestaurantsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       {/* ===== TOP NAVBAR ===== */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-[1920px] mx-auto px-6">
-          <div className="flex items-center justify-between h-16 gap-4">
+      <header className="w-full bg-white shadow-sm sticky top-0 z-50">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6">
+          <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
             {/* Left: Back + Logo */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <Link
                 href="/dashboard"
                 className="text-gray-400 hover:text-[#ff6b35] text-lg transition"
@@ -286,7 +286,7 @@ export default function RestaurantsPage() {
               </Link>
               <Link
                 href="/dashboard"
-                className="text-2xl font-extrabold text-[#ff6b35] shrink-0"
+                className="text-xl sm:text-2xl font-extrabold text-[#ff6b35] shrink-0"
               >
                 MyTh<span className="text-[#1a1a2e]">Food</span>
               </Link>
@@ -334,7 +334,7 @@ export default function RestaurantsPage() {
             </div>
 
             {/* Right side */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               {isAuthenticated ? (
                 <>
                   <Link
@@ -380,7 +380,7 @@ export default function RestaurantsPage() {
       {/* w-full: main là flex item của cột flex-col, "mx-auto" khiến bề rộng auto
           bị tính theo fit-content của nội dung ⇒ dải chips danh mục
           (whitespace-nowrap) kéo trang rộng quá viewport và kéo ngang được. */}
-      <main className="w-full max-w-[1920px] mx-auto px-6 py-6">
+      <main className="w-full min-w-0 max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {/* Page title + count */}
         <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
           <div>
@@ -642,7 +642,7 @@ export default function RestaurantsPage() {
       </main>
 
       <footer className="bg-[#1a1a2e] text-white/60 py-6 mt-auto hidden lg:block">
-        <div className="max-w-[1920px] mx-auto px-6 text-center text-xs">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 text-center text-xs">
           © {new Date().getFullYear()} MyThFood · Nền tảng giao đồ ăn hàng đầu
           Việt Nam
         </div>

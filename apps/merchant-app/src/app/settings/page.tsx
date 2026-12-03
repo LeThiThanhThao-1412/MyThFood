@@ -474,35 +474,37 @@ export default function SettingsPage() {
           {hours.map((h, i) => (
             <div
               key={h.dayOfWeek}
-              className="flex items-center gap-3 py-2 flex-wrap"
+              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-2"
             >
-              <span className="w-10 text-sm font-semibold text-gray-600">
+              <span className="w-10 shrink-0 text-sm font-semibold text-gray-600">
                 {h.label}
               </span>
-              <input
-                type="time"
-                value={h.openTime}
-                disabled={!!h.isClosed}
-                onChange={(e) => {
-                  const nh = [...hours];
-                  nh[i] = { ...nh[i], openTime: e.target.value };
-                  setHours(nh);
-                }}
-                className="border rounded-lg px-3 py-2 text-sm w-32 disabled:opacity-40 disabled:bg-gray-50"
-              />
-              <span className="text-gray-400">đến</span>
-              <input
-                type="time"
-                value={h.closeTime}
-                disabled={!!h.isClosed}
-                onChange={(e) => {
-                  const nh = [...hours];
-                  nh[i] = { ...nh[i], closeTime: e.target.value };
-                  setHours(nh);
-                }}
-                className="border rounded-lg px-3 py-2 text-sm w-32 disabled:opacity-40 disabled:bg-gray-50"
-              />
-              <label className="ml-2 flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none">
+              <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+                <input
+                  type="time"
+                  value={h.openTime}
+                  disabled={!!h.isClosed}
+                  onChange={(e) => {
+                    const nh = [...hours];
+                    nh[i] = { ...nh[i], openTime: e.target.value };
+                    setHours(nh);
+                  }}
+                  className="min-w-0 flex-1 sm:flex-none sm:w-32 border rounded-lg px-3 py-2 text-sm disabled:opacity-40 disabled:bg-gray-50"
+                />
+                <span className="shrink-0 text-gray-400">đến</span>
+                <input
+                  type="time"
+                  value={h.closeTime}
+                  disabled={!!h.isClosed}
+                  onChange={(e) => {
+                    const nh = [...hours];
+                    nh[i] = { ...nh[i], closeTime: e.target.value };
+                    setHours(nh);
+                  }}
+                  className="min-w-0 flex-1 sm:flex-none sm:w-32 border rounded-lg px-3 py-2 text-sm disabled:opacity-40 disabled:bg-gray-50"
+                />
+              </div>
+              <label className="sm:ml-2 flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={!!h.isClosed}

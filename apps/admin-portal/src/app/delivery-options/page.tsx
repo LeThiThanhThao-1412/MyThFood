@@ -260,11 +260,11 @@ export default function DeliveryOptionsAdminPage() {
             ))}
           </div>
 
-          <div className="mt-4 bg-white rounded-2xl shadow-sm p-4 overflow-x-auto">
+          <div className="mt-4 w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain bg-white rounded-2xl shadow-sm p-3 sm:p-4">
             <h2 className="font-bold text-[#1a1a2e] mb-3">
               📊 Hiệu quả theo phương thức ({days} ngày)
             </h2>
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-400 border-b border-gray-100">
                   <th className="py-2">Phương thức</th>

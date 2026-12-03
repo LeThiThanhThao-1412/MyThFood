@@ -389,12 +389,12 @@ export default function MerchantOrdersPage() {
         </div>
       )}
       {/* Tabs */}
-      <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+      <div className="flex gap-2 mb-4 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar pb-2">
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setActiveTab(t.key as any)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition ${
+            className={`shrink-0 px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition ${
               activeTab === t.key
                 ? "bg-[#ff6b35] text-white"
                 : "bg-white text-gray-600 border border-gray-200"
@@ -435,9 +435,9 @@ export default function MerchantOrdersPage() {
                 : ""
             }`}
           >
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <p className="font-semibold text-gray-800 flex items-center gap-2">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-gray-800 flex items-center gap-2 flex-wrap break-words">
                   <span>#{o.id?.slice(0, 8)}</span>
                   {o.deliveryOption && o.deliveryOption !== "FAST" && (
                     <span
@@ -462,7 +462,7 @@ export default function MerchantOrdersPage() {
                 </p>
               </div>
               <span
-                className={`text-xs px-2.5 py-1 rounded-full font-semibold ${
+                className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-semibold ${
                   STATUS_META[o.status]?.cls || STATUS_META.PENDING.cls
                 }`}
               >
@@ -494,11 +494,14 @@ export default function MerchantOrdersPage() {
             {/* Order items */}
             <div className="border-t border-b border-gray-100 py-3 my-3">
               {o.items?.map((item: any, i: number) => (
-                <div key={i} className="flex justify-between text-sm py-1">
-                  <span className="text-gray-700">
+                <div
+                  key={i}
+                  className="flex justify-between gap-2 text-sm py-1"
+                >
+                  <span className="text-gray-700 min-w-0 break-words">
                     {item.quantity}x {item.name}
                   </span>
-                  <span className="text-gray-600">
+                  <span className="text-gray-600 shrink-0 whitespace-nowrap">
                     {((item.unitPrice || 0) * item.quantity).toLocaleString(
                       "vi-VN",
                     )}

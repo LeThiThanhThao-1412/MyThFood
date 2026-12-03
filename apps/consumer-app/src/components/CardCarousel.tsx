@@ -81,7 +81,7 @@ export default function CardCarousel({
 
       <div
         ref={trackRef}
-        className="flex gap-4 overflow-x-auto hide-scrollbar scroll-smooth snap-x snap-mandatory px-9 py-1"
+        className="flex gap-4 overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar scroll-smooth snap-x snap-mandatory px-9 py-1"
       >
         {children}
       </div>

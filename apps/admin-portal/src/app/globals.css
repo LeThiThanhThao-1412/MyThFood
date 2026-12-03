@@ -55,3 +55,43 @@ body {
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
 }
+
+@layer base {
+  /* Chặn tràn ngang toàn cục trên mobile (360–430px): phần tử nào rộng hơn
+     viewport sẽ bị cắt thay vì đẩy cả trang sang phải (dải trắng mép phải).
+     Dùng `clip` chứ không dùng `hidden` vì `clip` KHÔNG tạo scroll-container
+     ⇒ position: sticky của header/nav vẫn hoạt động bình thường. */
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  /* Trình duyệt cũ (Chrome < 90 / Safari < 16) không hiểu `clip`. */
+  @supports not (overflow-x: clip) {
+    html,
+    body {
+      overflow-x: hidden;
+    }
+  }
+
+  /* Ảnh / video / iframe không được rộng hơn khung cha (nguyên nhân phổ biến
+     gây tràn ngang ở các trang có ảnh bằng chứng sự cố). */
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+}
+
+/* Hide scrollbar for horizontal scroll */
+.hide-scrollbar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

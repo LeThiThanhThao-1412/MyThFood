@@ -14,23 +14,23 @@ export default function DriverLandingPage() {
   }, [isAuthenticated, router]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white">
       {/* Header */}
-      <header className="bg-white shadow-sm py-4 px-4 border-b sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+      <header className="w-full bg-white shadow-sm py-3 sm:py-4 px-3 sm:px-4 border-b sticky top-0 z-50">
+        <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-2">
           <Link href="/" className="text-2xl font-bold text-green-600">
             🛵 MyThFood Driver
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <Link
               href="/login"
-              className="text-green-600 font-medium px-4 py-2 rounded-lg hover:bg-green-50 transition"
+              className="text-sm sm:text-base text-green-600 font-medium px-2.5 sm:px-4 py-2 rounded-lg hover:bg-green-50 transition whitespace-nowrap"
             >
               Đăng nhập
             </Link>
             <Link
               href="/register"
-              className="bg-green-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-green-700 transition"
+              className="bg-green-600 text-white px-3 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium hover:bg-green-700 transition whitespace-nowrap"
             >
               Đăng ký
             </Link>
@@ -39,16 +39,16 @@ export default function DriverLandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="bg-gradient-to-br from-green-600 to-green-800 text-white py-24 px-4">
+      <section className="bg-gradient-to-br from-green-600 to-green-800 text-white py-14 sm:py-24 px-3 sm:px-4 w-full">
         <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl font-bold mb-6">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-6 break-words">
             Trở thành tài xế MyThFood
           </h1>
           <p className="text-xl text-green-100 mb-10 max-w-2xl mx-auto">
             Kiếm tiền linh hoạt, làm việc tự do, thu nhập hấp dẫn. Tham gia đội
             ngũ tài xế MyThFood ngay hôm nay!
           </p>
-          <div className="flex gap-4 justify-center">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-stretch sm:items-center">
             <Link
               href="/register"
               className="bg-white text-green-600 px-8 py-4 rounded-xl font-bold text-lg hover:bg-green-50 transition shadow-lg"
@@ -66,7 +66,7 @@ export default function DriverLandingPage() {
       </section>
 
       {/* Features */}
-      <section className="py-20 max-w-6xl mx-auto px-4">
+      <section className="py-12 sm:py-20 w-full max-w-6xl mx-auto px-3 sm:px-4">
         <h2 className="text-3xl font-bold text-center mb-4">
           Lợi ích khi làm tài xế MyThFood
         </h2>
@@ -124,7 +124,7 @@ export default function DriverLandingPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-20 max-w-6xl mx-auto px-4 text-center">
+      <section className="py-12 sm:py-20 w-full max-w-6xl mx-auto px-3 sm:px-4 text-center">
         <h2 className="text-3xl font-bold mb-4">
           Bắt đầu kiếm tiền ngay hôm nay
         </h2>

@@ -168,7 +168,7 @@ export default function MerchantPriceHistoryPage() {
         📉 Lịch sử biến động giá
       </h1>
       {/* Tabs */}
-      <div className="flex gap-2 bg-white rounded-2xl p-1.5 shadow-sm w-fit">
+      <div className="flex gap-2 bg-white rounded-2xl p-1.5 shadow-sm w-full sm:w-fit">
         {(
           [
             { key: "history", icon: "📜", label: "Lịch sử" },
@@ -179,7 +179,7 @@ export default function MerchantPriceHistoryPage() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex-1 sm:flex-none shrink-0 px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
               tab === t.key
                 ? "bg-[#ff6b35] text-white"
                 : "text-gray-500 hover:bg-gray-50"
@@ -239,8 +239,8 @@ export default function MerchantPriceHistoryPage() {
           <p className="text-xs text-gray-400 mb-2">
             {total} thay đổi giá được ghi nhận
           </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 border-b">
                   <th className="py-2 pr-3">Món</th>
@@ -430,8 +430,8 @@ export default function MerchantPriceHistoryPage() {
 
                 {Array.isArray(reconcile.items) &&
                   reconcile.items.length > 0 && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                    <div className="w-full max-w-full overflow-x-auto touch-pan-x overscroll-x-contain">
+                      <table className="w-full min-w-[640px] text-sm">
                         <thead>
                           <tr className="text-left text-gray-400 border-b">
                             <th className="py-2 pr-3">Món</th>

@@ -285,7 +285,7 @@ export default function DriverEarningsPage() {
                         {isCard ? "💳 Thẻ" : "💵 COD"}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5 truncate">
+                    <p className="text-xs text-gray-400 mt-0.5 line-clamp-2 break-words">
                       {new Date(o.createdAt).toLocaleDateString("vi-VN")} ·{" "}
                       {o.deliveryAddress}
                     </p>

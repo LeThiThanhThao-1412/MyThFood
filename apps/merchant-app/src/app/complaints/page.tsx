@@ -524,12 +524,12 @@ export default function ComplaintsPage() {
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["cases", "penalties"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold ${tab === t ? "bg-[#ff6b35] text-white" : "bg-white text-gray-600"}`}
+              className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold ${tab === t ? "bg-[#ff6b35] text-white" : "bg-white text-gray-600"}`}
             >
               {t === "cases"
                 ? `Khiếu nại (${cases.length})`
@@ -541,13 +541,13 @@ export default function ComplaintsPage() {
         {showForm && (
           <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
             <p className="font-semibold text-[#1a1a2e]">Gửi khiếu nại mới</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 value={form.type}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, type: e.target.value }))
                 }
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-gray-200 text-sm"
               >
                 <option value="COMPLAINT">Khiếu nại</option>
                 <option value="FRAUD_REPORT">Báo gian lận</option>
@@ -557,7 +557,7 @@ export default function ComplaintsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, category: e.target.value }))
                 }
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-gray-200 text-sm"
               >
                 {(REASONS_BY_PARTY[form.respondentType] || []).map((k) => (
                   <option key={k} value={k}>
@@ -568,16 +568,16 @@ export default function ComplaintsPage() {
               <select
                 value={form.respondentType}
                 onChange={(e) => onRespondentTypeChange(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+                className="w-full min-w-0 px-3 py-2 rounded-lg border border-gray-200 text-sm"
               >
                 <option value="DRIVER">Tài xế</option>
                 <option value="CONSUMER">Khách hàng</option>
               </select>
-              <div className="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2 flex items-center min-h-[40px]">
+              <div className="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2 flex items-center min-h-[40px] min-w-0">
                 {partyNames[form.respondentType] ? (
                   <>
                     👤{" "}
-                    <span className="font-semibold text-[#1a1a2e] ml-1 truncate">
+                    <span className="font-semibold text-[#1a1a2e] ml-1 min-w-0 line-clamp-2 break-words">
                       {partyNames[form.respondentType]}
                     </span>
                   </>
@@ -598,7 +598,7 @@ export default function ComplaintsPage() {
                   }
                 }}
                 placeholder="Mã đơn (tùy chọn)"
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm col-span-2"
+                className="px-3 py-2 rounded-lg border border-gray-200 text-sm sm:col-span-2"
               />
               <input
                 value={form.subject}
@@ -606,7 +606,7 @@ export default function ComplaintsPage() {
                   setForm((f) => ({ ...f, subject: e.target.value }))
                 }
                 placeholder="Tiêu đề"
-                className="px-3 py-2 rounded-lg border border-gray-200 text-sm col-span-2"
+                className="px-3 py-2 rounded-lg border border-gray-200 text-sm sm:col-span-2"
               />
             </div>
             <textarea
@@ -996,7 +996,7 @@ export default function ComplaintsPage() {
                           ))}
                         </div>
                       )}
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => respondCase(selectedCase.id)}
                           disabled={respondBusy}
@@ -1013,7 +1013,7 @@ export default function ComplaintsPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => {
                           setRespondingCaseId(selectedCase.id);

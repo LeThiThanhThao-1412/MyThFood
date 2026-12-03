@@ -605,9 +605,9 @@ export default function DriverDashboardPage() {
   return (
     <>
       <LocationGate />
-      <div className="min-h-screen bg-[#f0f2f5] flex flex-col w-full">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
         {/* ≡≡≡≡≡ HEADER ≡≡≡≡≡ */}
-        <header className="bg-[#1a1a2e] px-3 sm:px-6 py-4 text-white w-full">
+        <header className="w-full bg-[#1a1a2e] px-3 sm:px-6 py-3 sm:py-4 text-white">
           <div className="max-w-[1600px] mx-auto w-full">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xl sm:text-2xl font-extrabold shrink-0">
@@ -703,7 +703,7 @@ export default function DriverDashboardPage() {
         </header>
 
         {/* ≡≡≡≡≡ MAIN ≡≡≡≡≡ */}
-        <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full">
+        <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full min-w-0">
           {/* ─── QUICK ACTIONS ─── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-6">
             {[
@@ -836,21 +836,21 @@ export default function DriverDashboardPage() {
                   <Link
                     key={o.id}
                     href={`/delivery/${o.id}`}
-                    className="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 hover:border-gray-300 transition"
+                    className="flex items-center gap-3 min-w-0 p-2.5 rounded-xl border border-gray-100 hover:border-gray-300 transition"
                   >
-                    <span className="text-lg">
+                    <span className="text-lg shrink-0">
                       {o.deliveryOption === "SAVER" ? "🐢" : "🛵"}
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-gray-800">
                         Đơn #{o.id?.slice(0, 8)}
                       </span>
-                      <span className="block text-xs text-gray-400 truncate">
+                      <span className="block text-xs text-gray-400 line-clamp-2 break-words">
                         {o.deliveryAddress || "Đang cập nhật địa chỉ"}
                       </span>
                     </span>
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${deliveryOptionMeta(o.deliveryOption).badgeClass}`}
+                      className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-semibold ${deliveryOptionMeta(o.deliveryOption).badgeClass}`}
                     >
                       {deliveryOptionMeta(o.deliveryOption).label}
                     </span>
@@ -931,8 +931,8 @@ export default function DriverDashboardPage() {
                         : ""
                     }`}
                   >
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="min-w-0 flex flex-wrap items-center gap-1">
                         <span className="font-semibold text-gray-800">
                           #{o.id?.slice(0, 8)}
                         </span>
@@ -965,9 +965,9 @@ export default function DriverDashboardPage() {
                       </span>
                     </div>
                     <div className="text-sm text-gray-500 space-y-1.5 mb-3">
-                      <p className="flex items-center gap-1">
-                        <span>📍</span>{" "}
-                        <span className="truncate">
+                      <p className="flex items-start gap-1 min-w-0">
+                        <span className="shrink-0">📍</span>{" "}
+                        <span className="min-w-0 line-clamp-2 break-words">
                           Giao đến: {o.deliveryAddress}
                         </span>
                       </p>

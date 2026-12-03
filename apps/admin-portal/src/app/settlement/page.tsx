@@ -403,7 +403,7 @@ export default function AdminSettlementPage() {
                     />
                   ) : null}
 
-                  <details className="rounded-xl border border-gray-200 bg-white/70 px-3 py-2 overflow-x-auto">
+                  <details className="w-full max-w-full rounded-xl border border-gray-200 bg-white/70 px-3 py-2 overflow-x-auto touch-pan-x overscroll-x-contain">
                     <summary className="cursor-pointer text-xs font-semibold text-gray-500">
                       🧾 Tổng theo chủ ví (đối soát sổ) —{" "}
                       {Array.isArray(runResult.groups)
@@ -594,8 +594,8 @@ export default function AdminSettlementPage() {
         </div>
 
         {/* ───────── Batches list ───────── */}
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b">
+        <div className="bg-white rounded-2xl shadow-sm overflow-x-auto touch-pan-x overscroll-x-contain">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 sm:px-6 py-4 border-b">
             <h2 className="font-bold text-[#1a1a2e]">
               📦 Lịch sử lô quyết toán
             </h2>
@@ -630,7 +630,7 @@ export default function AdminSettlementPage() {
               💼 Chưa có lô quyết toán nào
             </div>
           ) : (
-            <table className="w-full">
+            <table className="w-full min-w-[720px]">
               <thead className="bg-gray-50 border-b">
                 <tr>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 uppercase">

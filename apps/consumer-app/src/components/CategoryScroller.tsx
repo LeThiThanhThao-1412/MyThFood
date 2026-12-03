@@ -36,7 +36,7 @@ export default function CategoryScroller({
 
       <div
         ref={ref}
-        className={`flex ${gapClassName} overflow-x-auto hide-scrollbar scroll-smooth px-9`}
+        className={`flex ${gapClassName} overflow-x-auto touch-pan-x overscroll-x-contain hide-scrollbar scroll-smooth px-9`}
       >
         {children}
       </div>

@@ -32,10 +32,10 @@ export default function ConsumerShell({
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       {title && (
-        <header className="bg-[#1a1a2e] px-4 sm:px-6 py-4 text-white sticky top-0 z-50">
-          <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-3">
+        <header className="w-full bg-[#1a1a2e] px-3 sm:px-6 py-3 sm:py-4 text-white sticky top-0 z-50">
+          <div className="w-full max-w-[1280px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {backHref && (
                 <button
@@ -56,13 +56,13 @@ export default function ConsumerShell({
       )}
 
       <main
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-6 ${contentClassName}`}
+        className={`flex-1 w-full min-w-0 mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-6 ${contentClassName}`}
       >
         {children}
       </main>
 
       {/* Bottom nav (mobile) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white flex justify-around py-2 pb-3 border-t border-gray-100 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-[100]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 w-full bg-white flex justify-around py-2 pb-3 border-t border-gray-100 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-[100]">
         {BOTTOM_NAV.map((item) => {
           const active =
             item.href === pathname || pathname.startsWith(item.href);

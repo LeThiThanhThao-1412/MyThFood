@@ -447,7 +447,7 @@ export default function DriverWalletPage() {
               value={topupAmount}
               onChange={(e) => setTopupAmount(e.target.value)}
               placeholder={`Số tiền (tối thiểu ${MIN_WITHDRAW.toLocaleString("vi-VN")}đ)`}
-              className="min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+              className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
             />
             <button
               onClick={() => {
@@ -459,7 +459,7 @@ export default function DriverWalletPage() {
                 }
                 setShowStripe(true);
               }}
-              className="bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
+              className="w-full sm:w-auto shrink-0 bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
             >
               Nạp qua Stripe
             </button>
@@ -489,7 +489,7 @@ export default function DriverWalletPage() {
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
             placeholder="Tối thiểu 50.000đ"
-            className="min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={async () => {
@@ -515,7 +515,7 @@ export default function DriverWalletPage() {
                 setWithdrawStatus("❌ " + (err.message || "Lỗi rút tiền"));
               }
             }}
-            className="bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
+            className="w-full sm:w-auto shrink-0 bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
           >
             Rút tiền
           </button>
