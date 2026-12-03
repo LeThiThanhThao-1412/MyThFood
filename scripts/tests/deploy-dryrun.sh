@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# =============================================================================
+# MyThFood — test "khô" cho bộ script deploy/vps (không cần VPS, không cần mạng)
+#
+#   docker run --rm \
+#     -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
+#     ubuntu:24.04 bash /t/deploy-dryrun.sh
+#
+# Vì sao có file này: preflight.sh / deploy.sh / verify.sh chỉ chạy được trên
+# Linux + Docker thật, nên lỗi runtime (biến chưa đặt, `set -u`, quoting, cờ
+# `--help` in sai dòng...) rất dễ lọt cho tới lúc đứng trước hội đồng. Ở đây ta
+# chạy CHÍNH 3 script đó trên Ubuntu thật với các lệnh ngoài (docker, curl,
+# getent, ss, pm2, caddy...) được thay bằng stub → kiểm tra logic + thông điệp
+# mà không cần hạ tầng.
+#
+# Mỗi ca kiểm tra: exit code mong đợi (+ chuỗi phải có / phải KHÔNG có).
+# Exit 1 = có ca sai.
+# =============================================================================
+set -uo pipefail
+
+REPO_DIR="${REPO_DIR:-/repo}"
+WORK=/tmp/w
+STUB=/tmp/stub
+PASS=0
+FAILED=0
+
+rm -rf "$STUB"; mkdir -p "$STUB"
+
+cat > "$STUB/docker" <<'EOF'
+#!/bin/bash
+case "$*" in
+  *"compose version --short"*) echo 2.29.7 ;;
+  *"compose version"*) echo "Docker Compose version v2.29.7" ;;
+  *"config --format json"*) echo '{"services":{"redis":{"ports":[{"host_ip":"127.0.0.1","published":"6379"}]}}}' ;;
+  *"config --quiet"*) exit 0 ;;
+  *"ps --status running --quiet"*) for i in $(seq 1 "${DRY_N:-20}"); do echo "cid$i"; done ;;
+  *) exit 0 ;;
+esac
+EOF
+
+cat > "$STUB/getent" <<'EOF'
+#!/bin/bash
+t="${@: -1}"
+case "${DRY_DNS:-good}" in
+  good)  echo "${DRY_IP:-20.2.88.231} STREAM $t" ;;
+  extra) printf '%s STREAM %s\n76.76.21.21 STREAM %s\n' "${DRY_IP:-20.2.88.231}" "$t" "$t" ;;
+  bad)   echo "76.76.21.21 STREAM $t" ;;
+  *)     exit 2 ;;
+esac
+EOF
+
+cat > "$STUB/curl" <<'EOF'
+#!/bin/bash
+args=("$@")
+url="${args[-1]}"
+case "$url" in
+  *ipify*|*ifconfig.me*|*icanhazip*) echo "20.2.88.231"; exit 0 ;;
+esac
+if [[ "$url" == *socket.io* ]]; then
+  printf '0{"sid":"x","upgrades":[],"pingInterval":25000,"pingTimeout":20000}\n%s' "${DRY_CODE:-200}"; exit 0
+fi
+printf '%s' "${DRY_CODE:-200}"
+EOF
+
+printf '#!/bin/bash\nexit 0\n' > "$STUB/ss"
+printf '#!/bin/bash\nprintf "               total        used        free\\nMem:           3.8Gi       1.0Gi       2.8Gi\\n"\n' > "$STUB/free"
+printf '#!/bin/bash\n[[ "${DRY_SWAP:-1}" == "1" ]] && echo "/swapfile file 4G 0B -2"\nexit 0\n' > "$STUB/swapon"
+for c in pnpm pm2 caddy node git npm npx systemctl install; do
+  printf '#!/bin/bash\nexit 0\n' > "$STUB/$c"
+done
+chmod +x "$STUB"/*
+export PATH="$STUB:$PATH"
+
+# --- khung test -------------------------------------------------------------
+chk() { # chk "<mo ta>" <exit mong doi> "<chuoi phai co>" "<chuoi KHONG duoc co>" -- <lenh...>
+  local desc="$1" want="$2" has="${3:-}" absent="${4:-}"
+  shift 4
+  [[ "${1:-}" == "--" ]] && shift
+  "$@" > /tmp/case.out 2>&1
+  local got=$? ok=1
+  [[ "$got" == "$want" ]] && ok=0
+  if [[ -n "$has" ]] && ! grep -qF -- "$has" /tmp/case.out; then ok=1; fi
+  if [[ -n "$absent" ]] && grep -qF -- "$absent" /tmp/case.out; then ok=1; fi
+  if [[ $ok -eq 0 ]]; then
+    printf '  \033[32m[PASS]\033[0m %s\n' "$desc"
+    PASS=$((PASS + 1))
+  else
+    printf '  \033[31m[FAIL]\033[0m %s (exit=%s, mong doi exit=%s%s%s)\n' \
+      "$desc" "$got" "$want" "${has:+, phai co: $has}" "${absent:+, khong duoc co: $absent}"
+    sed -n '1,15p' /tmp/case.out | sed 's/^/        /'
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+mk_env() {
+  cat > .env <<'ENVF'
+DB_USER=mythfood
+DB_PASSWORD=Str0ngPassw0rd
+REDIS_PASSWORD=Str0ngPassw0rd
+JWT_SECRET_IDENTITY=abc123def456
+SERVICE_API_KEY=svc123key
+CORS_ORIGIN=https://app.mythfood.tech,https://merchant.mythfood.tech,https://driver.mythfood.tech,https://admin.mythfood.tech
+UPLOAD_BASE_URL=https://api.mythfood.tech
+STORAGE_DRIVER=s3
+AWS_ACCESS_KEY_ID=AKIAFAKE
+AWS_SECRET_ACCESS_KEY=fakesecret
+AWS_BUCKET_NAME=mythfood-uploads
+ENVF
+}
+
+# --- copy repo (bo node_modules/.git/.next cho nhanh) -----------------------
+rm -rf "$WORK"; mkdir -p "$WORK"
+tar -C "$REPO_DIR" --exclude=./node_modules --exclude=*/node_modules --exclude=./.git \
+    --exclude=./.next --exclude=*/.next --exclude=*/dist --exclude=*/coverage \
+    -cf - . 2>/dev/null | tar -C "$WORK" -xf - || { echo "Khong copy duoc repo"; exit 1; }
+cd "$WORK" || exit 1
+# Mô phỏng clone sạch từ GitHub: git không còn .env.local nên bỏ bản sao trên đĩa
+rm -f apps/*/.env.local
+for app in consumer-app merchant-app driver-app admin-portal; do
+  [[ -f "apps/${app}/.env.production" ]] || \
+    printf 'NEXT_PUBLIC_API_URL=https://api.mythfood.tech\n' > "apps/${app}/.env.production"
+done
+mkdir -p /etc/caddy
+
+echo "== preflight.sh =="
+mk_env
+chk "clone sach + .env du -> 0 loi" 0 "Sẵn sàng: bash deploy/vps/deploy.sh" "" -- \
+    bash deploy/vps/preflight.sh
+
+rm -f .env
+printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/consumer-app/.env.local
+printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/driver-app/.env.production
+chk ".env thieu + .env.local + DNS sai -> FAIL" 1 "GỢI Ý SỬA DNS" "" -- \
+    env DRY_DNS=bad DRY_SWAP=0 bash deploy/vps/preflight.sh
+chk "bat duoc .env.local de .env.production" 1 "apps/consumer-app/.env.local tồn tại" "" -- \
+    env DRY_DNS=bad DRY_SWAP=0 bash deploy/vps/preflight.sh
+chk "bat duoc .env.production tro localhost" 1 "apps/driver-app/.env.production không trỏ tới" "" -- \
+    env DRY_DNS=bad DRY_SWAP=0 bash deploy/vps/preflight.sh
+
+rm -f apps/consumer-app/.env.local
+mk_env
+chk "DNS tra 2 IP -> canh bao" 1 "có IP lạ lẫn vào" "" -- \
+    env DRY_DNS=extra bash deploy/vps/preflight.sh
+
+echo "== verify.sh =="
+chk "he thong OK -> exit 0" 0 "Hệ thống đã sẵn sàng demo." "" -- \
+    env DRY_CODE=200 DRY_N=20 bash deploy/vps/verify.sh
+chk "he thong chet -> exit 1" 1 "Sửa các mục [FAIL] ở trên." "" -- \
+    env DRY_CODE=000 DRY_N=3 bash deploy/vps/verify.sh
+
+echo "== deploy.sh =="
+chk "--help chi in khoi chu thich" 0 "# MyThFood" "set -euo pipefail" -- \
+    bash deploy/vps/deploy.sh --help
+chk "tham so la -> exit 2" 2 "Tham số lạ: --bogus" "" -- \
+    bash deploy/vps/deploy.sh --bogus
+chk "deploy day du -> exit 0" 0 "caddy: active" "" -- \
+    bash deploy/vps/deploy.sh
+chk "--backend-only bo qua frontend" 0 "Bỏ qua frontend" "" -- \
+    bash deploy/vps/deploy.sh --backend-only
+printf 'OLD=1\n' > apps/merchant-app/.env.local
+chk "--frontend-only bo qua backend" 0 "Bỏ qua backend" "" -- \
+    bash deploy/vps/deploy.sh --frontend-only
+# ca tren vua doi ten file, tao lai de kiem rieng buoc "doi ten .env.local con sot"
+printf 'OLD=1\n' > apps/merchant-app/.env.local
+chk "deploy tu doi ten .env.local con sot" 0 ".env.local.bak-" "" -- \
+    bash deploy/vps/deploy.sh --frontend-only
+
+printf '\n== KẾT QUẢ: %d PASS, %d FAIL ==\n' "$PASS" "$FAILED"
+[[ $FAILED -eq 0 ]] || exit 1

@@ -52,6 +52,28 @@ bash deploy/vps/deploy.sh --frontend-only    # chỉ build lại 4 PWA
 > Frontend **bắt buộc** build lại khi đổi domain/API: `NEXT_PUBLIC_*` được nhúng
 > vào bundle lúc `next build`, restart `pm2` không có tác dụng.
 
+## Test bộ script mà **không cần** VPS
+
+`deploy/vps/*.sh` chỉ chạy được trên Linux + Docker thật, nên lỗi runtime
+(biến chưa đặt, `set -u`, quoting, `--help` in sai dòng…) rất dễ chỉ lộ ra khi
+đã đứng trước hội đồng. [`scripts/tests/deploy-dryrun.sh`](../../scripts/tests/deploy-dryrun.sh)
+chạy **chính 3 script đó** trên Ubuntu thật, với `docker`/`curl`/`getent`/`ss`/
+`pm2`/`caddy` được thay bằng stub — kiểm tra exit code + thông điệp, không cần
+hạ tầng, không cần mạng:
+
+```bash
+docker run --rm \
+  -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
+  ubuntu:24.04 bash /t/deploy-dryrun.sh
+# ==> KẾT QUẢ: 13 PASS, 0 FAIL   (exit 0)
+```
+
+13 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu / `.env.local`
+đè `.env.production` / `.env.production` trỏ `localhost` / DNS sai / DNS trả 2
+IP · `verify.sh` exit 0 và exit 1 · `deploy.sh --help`, tham số lạ, chạy đầy
+đủ, `--backend-only`, `--frontend-only`, tự đổi tên `.env.local` còn sót.
+Chạy lại mỗi khi sửa `deploy/vps/*.sh` hoặc `deploy/Caddyfile`.
+
 ## Biến môi trường điều khiển script
 
 | Biến           | Mặc định                   | Ý nghĩa                                                                   |
