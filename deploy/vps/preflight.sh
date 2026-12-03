@@ -123,7 +123,7 @@ else
   echo "  public IP của VPS: ${PUBLIC_IP}"
   for h in "${HOSTS[@]}"; do
     fqdn="${h}.${DOMAIN}"
-    ips="$(getent ahosts "$fqdn" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+    ips="$(getent ahosts "$fqdn" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
     if [[ -z "${ips// /}" ]]; then
       bad "${fqdn} không phân giải được (chưa có bản ghi A?)"
     elif [[ " ${ips} " == *" ${PUBLIC_IP} "* ]]; then

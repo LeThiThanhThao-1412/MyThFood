@@ -178,6 +178,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push ${{ matrix.service }}
+        id: build
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -193,7 +194,7 @@ jobs:
           {
             echo "### 🐳 ${{ matrix.service }}"
             echo ""
-            echo "- Digest: \`${{ steps.meta.outputs.digest }}\`"
+            echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
             echo "- Tags:"
             echo '```'
             echo "${{ steps.meta.outputs.tags }}"
@@ -251,9 +252,10 @@ jobs:
       - name: Start smoke stack
         run: |
           set -uo pipefail
-          services="postgres redis identity-service wallet-service gateway"
-          docker compose pull $services || echo "::warning::pull failed - building from source"
-          docker compose up -d $services
+          # Mảng (không phải chuỗi) để "$services" không bị SC2086 lẫn mất tách từ
+          services=(postgres redis identity-service wallet-service gateway)
+          docker compose pull "${services[@]}" || echo "::warning::pull failed - building from source"
+          docker compose up -d "${services[@]}"
 
       - name: Wait for infrastructure healthy
         run: |
