@@ -73,6 +73,24 @@ if [[ -f .env ]]; then
     bad "UPLOAD_BASE_URL='${ub}' — phải là https://api.${DOMAIN} (URL ảnh trả về sẽ hỏng)"
   fi
 
+  # JWT: 15 biến JWT_SECRET_* PHẢI cùng một giá trị — identity-service KÝ access
+  # token bằng JWT_SECRET_IDENTITY, 14 service còn lại VERIFY bằng
+  # JWT_SECRET_<SERVICE> của mình (docker-compose.yml map vào JWT_SECRET). Lệch
+  # khoá ⇒ đăng nhập vẫn OK nhưng MỌI API trả 401. Đây là lỗi thật đã xảy ra khi
+  # -RotateSecrets (bản cũ) sinh mỗi biến một khoá khác nhau.
+  jwt_n="$(grep -cE '^JWT_SECRET_[A-Z0-9_]+=' .env 2>/dev/null || true)"
+  jwt_uniq="$(grep -E '^JWT_SECRET_[A-Z0-9_]+=' .env 2>/dev/null | cut -d= -f2- \
+    | sed 's/[[:space:]]*$//' | sort -u | grep -c . || true)"
+  if ! grep -qE '^JWT_SECRET_IDENTITY=.' .env 2>/dev/null; then
+    bad "JWT_SECRET_IDENTITY trống — identity-service không ký được access token"
+  elif [[ "${jwt_n:-0}" -lt 15 ]]; then
+    bad "chỉ có ${jwt_n:-0}/15 biến JWT_SECRET_* trong .env — service thiếu biến sẽ rơi về secret mặc định trong code ⇒ 401"
+  elif [[ "${jwt_uniq:-0}" -ne 1 ]]; then
+    bad "JWT_SECRET_* có ${jwt_uniq} giá trị KHÁC NHAU — identity ký bằng JWT_SECRET_IDENTITY nhưng service verify bằng khoá riêng ⇒ đăng nhập OK mà mọi API 401. Sửa: gán tất cả JWT_SECRET_* = JWT_SECRET_IDENTITY rồi \`docker compose ... up -d\`"
+  else
+    ok "15 biến JWT_SECRET_* dùng CÙNG một khoá (identity ký = service verify)"
+  fi
+
   sd="$(grep -E '^STORAGE_DRIVER=' .env | head -1 | cut -d= -f2- || true)"
   case "$sd" in
     s3)

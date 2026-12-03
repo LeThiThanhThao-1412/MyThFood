@@ -54,7 +54,9 @@ Test-NetConnection 20.2.88.231 -Port 443
   - `CORS_ORIGIN` chứa **cả 4** `https://app|merchant|driver|admin.mythfood.tech`
   - `UPLOAD_BASE_URL=https://api.mythfood.tech`
   - `STORAGE_DRIVER=s3` + `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_BUCKET_NAME` / `AWS_REGION`
-  - `JWT_SECRET`, `AI_PII_HMAC_SECRET` (đừng để trống), mật khẩu Postgres
+  - 15 biến `JWT_SECRET_*` (**cùng một giá trị** — identity ký, 14 service verify;
+    lệch khoá ⇒ đăng nhập OK nhưng mọi API 401), `AI_PII_HMAC_SECRET` (đừng để
+    trống), mật khẩu Postgres
 - [ ] **KHÔNG** đặt `NODE_ENV=production` (12 service dùng `synchronize: NODE_ENV==='development'` và không có migration → bảng sẽ không được tạo)
 - [ ] Trong 4 `.env.production`: đã thay `NEXT_PUBLIC_MAPTILER_KEY=thay_bang_key_that` bằng key thật
 - [ ] `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: dán key test thật, hoặc xoá trắng để ẩn thanh toán thẻ
@@ -67,7 +69,7 @@ Test-NetConnection 20.2.88.231 -Port 443
 
 ## Pha 4 — Chạy 4 script (đúng thứ tự, trên VPS)
 
-- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `15 PASS, 0 FAIL`:
+- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `27 PASS, 0 FAIL`:
       `docker run --rm -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" ubuntu:24.04 bash /t/deploy-dryrun.sh`
 
 - [ ] `bash deploy/vps/preflight.sh` → **0 lỗi** (DNS sai thì sửa DNS, đừng bỏ qua)
@@ -82,6 +84,7 @@ Test-NetConnection 20.2.88.231 -Port 443
 - [ ] DevTools → Application → **Manifest OK**, **Service Worker activated**, có nút **Install**
 - [ ] 3 app còn lại: `merchant` / `driver` / `admin` mở được, đăng nhập được
 - [ ] `https://api.mythfood.tech/api/v1/health` (hoặc endpoint Kong có) trả JSON, không lỗi CORS
+- [ ] Đăng nhập xong gọi thử API thật (vd `GET /api/v1/merchants?take=5`, `GET /api/v1/promotions/flash-sales/active`) → **200, không 401**; 401 hàng loạt = 15 biến `JWT_SECRET_*` đang lệch khoá (`preflight.sh` sẽ FAIL, xem `deploy/vps/README.md`)
 - [ ] Đặt 1 đơn thật: consumer → merchant nhận (thông báo realtime) → driver nhận → giao xong
 - [ ] `https://app.mythfood.tech/sw.js` trả header `Cache-Control: no-cache`
 - [ ] Kiểm tra **không lộ cổng**: `Test-NetConnection 20.2.88.231 -Port 8000` → **False**

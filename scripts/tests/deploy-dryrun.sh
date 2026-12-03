@@ -119,7 +119,6 @@ mk_env() {
 DB_USER=mythfood
 DB_PASSWORD=Str0ngPassw0rd
 REDIS_PASSWORD=Str0ngPassw0rd
-JWT_SECRET_IDENTITY=abc123def456
 SERVICE_API_KEY=svc123key
 CORS_ORIGIN=https://app.mythfood.tech,https://merchant.mythfood.tech,https://driver.mythfood.tech,https://admin.mythfood.tech
 UPLOAD_BASE_URL=https://api.mythfood.tech
@@ -128,6 +127,14 @@ AWS_ACCESS_KEY_ID=AKIAFAKE
 AWS_SECRET_ACCESS_KEY=fakesecret
 AWS_BUCKET_NAME=mythfood-uploads
 ENVF
+  # 15 biến JWT_SECRET_* dùng CÙNG một khoá (identity KÝ = 14 service VERIFY).
+  # Không có khối này thì preflight báo "chỉ có 0/15 biến JWT_SECRET_*".
+  local s
+  for s in IDENTITY CONSUMER MERCHANT ORDER INVENTORY PAYMENT DRIVER DISPATCH \
+    WALLET UPLOAD REVIEW PROMOTION NOTIFICATION RESOLUTION CHAT; do
+    echo "JWT_SECRET_$s=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" >> .env
+  done
+  echo "JWT_REFRESH_SECRET_IDENTITY=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" >> .env
 }
 
 # --- copy repo (bo node_modules/.git/.next cho nhanh) -----------------------
@@ -160,6 +167,16 @@ chk ".env: DB_PASSWORD trong -> FAIL" 1 ".env: DB_PASSWORD chưa được đặt
 mk_env
 sed -i '/^AWS_ACCESS_KEY_ID=/d' .env
 chk "s3 thieu AWS_ACCESS_KEY_ID -> FAIL" 1 "thiếu AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_BUCKET_NAME" "" -- \
+    bash deploy/vps/preflight.sh
+
+mk_env
+sed -i 's/^JWT_SECRET_ORDER=.*/JWT_SECRET_ORDER=deadbeefcafe/' .env
+chk "JWT_SECRET_* lech khoa -> FAIL (dang nhap OK nhung moi API 401)" 1 "giá trị KHÁC NHAU" "" -- \
+    bash deploy/vps/preflight.sh
+
+mk_env
+sed -i '/^JWT_SECRET_CHAT=/d' .env
+chk "thieu 1 bien JWT_SECRET_* -> FAIL" 1 "/15 biến JWT_SECRET_*" "" -- \
     bash deploy/vps/preflight.sh
 
 mk_env
@@ -216,7 +233,10 @@ chk "da ton tai (409) -> van cap quyen" 0 "đã tồn tại" "" -- \
     env DRY_REG_CODE=409 DRY_ROLES=CONSUMER,ADMIN \
     DRY_BODY='{"data":{"user":{"roles":["CONSUMER","ADMIN"]}}}' \
     bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
-chk "tai khoan khong co trong DB -> exit 1" 1 "chưa có trong DB" "" -- \
+chk "da ton tai (401 + already exists) -> van cap quyen" 0 "đã tồn tại" "" -- \
+    env DRY_REG_CODE=401 DRY_REG_BODY='{"message":"Phone number 84911223344 already exists","statusCode":401}' \
+    DRY_ROLES=ADMIN,CONSUMER DRY_BODY='{"data":{"user":{"roles":["ADMIN","CONSUMER"]}}}' \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
     env DRY_REG_CODE=201 DRY_ROLES= \
     DRY_BODY='{"data":{"user":{"roles":["ADMIN"]}}}' \
     bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd

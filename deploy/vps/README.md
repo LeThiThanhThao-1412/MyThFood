@@ -99,8 +99,9 @@ bash deploy/vps/deploy.sh --frontend-only    # chỉ build lại 4 PWA
 
 ## Sinh `.env` + 4 `.env.production` từ máy dev (không gõ lại key nào)
 
-`.env` đang chạy được ở máy dev đã có đủ secret thật (DB, Redis, 16 JWT,
-`SERVICE_API_KEY`, Stripe, GLM/Gemini). Bê nguyên lên VPS thì chỉ sai ở 3 chỗ:
+`.env` đang chạy được ở máy dev đã có đủ secret thật (DB, Redis, 15 biến JWT
+dùng chung 1 khoá, `SERVICE_API_KEY`, Stripe, GLM/Gemini). Bê nguyên lên VPS thì
+chỉ sai ở 3 chỗ:
 `docker-compose.prod.yml` mặc định `STORAGE_DRIVER=s3` (upload ảnh 500),
 `CORS_ORIGIN`/`UPLOAD_BASE_URL` còn thiếu hoặc trỏ `localhost`, và
 `apps/*/.env.local` (localhost) **đè** `.env.production` khi `next build`.
@@ -119,14 +120,14 @@ bash deploy/vps/deploy.sh --frontend-only    # chỉ build lại 4 PWA
 .\scripts\env-to-vps.ps1 -Target azureuser@<ip-vps> -RotateSecrets -Deploy
 ```
 
-| Cờ               | Việc                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-DryRun`        | chỉ sinh file trong `.deploy-env/` (đã gitignore) để xem/sửa tay                                                                                    |
-| `-RotateSecrets` | sinh mới `DB_PASSWORD`, `REDIS_PASSWORD`, `SERVICE_API_KEY`, `AI_PII_HMAC_SECRET`, 16 JWT                                                           |
-| `-Tag latest`    | ghi đè `TAG` trong `.env` (mặc định giữ nguyên — tag phải có trên GHCR)                                                                             |
-| `-Storage local` | `local` (volume `upload_data`) hoặc `s3` — thiếu `AWS_*` trong `.env` thì **tự copy** từ `apps/upload-service/.env` (file dev, không nằm trong git) |
-| `-Domain`        | mặc định `mythfood.tech`, thay vào `NEXT_PUBLIC_*` + `CORS_ORIGIN`                                                                                  |
-| `-Deploy`        | chạy luôn `deploy/vps/deploy.sh` sau khi preflight xanh                                                                                             |
+| Cờ               | Việc                                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-DryRun`        | chỉ sinh file trong `.deploy-env/` (đã gitignore) để xem/sửa tay                                                                                                                                         |
+| `-RotateSecrets` | sinh mới `DB_PASSWORD`, `REDIS_PASSWORD`, `SERVICE_API_KEY`, `AI_PII_HMAC_SECRET` (mỗi biến một giá trị) và **một khoá JWT dùng chung cho cả 15 `JWT_SECRET_*`** (+ `JWT_REFRESH_SECRET_IDENTITY` riêng) |
+| `-Tag latest`    | ghi đè `TAG` trong `.env` (mặc định giữ nguyên — tag phải có trên GHCR)                                                                                                                                  |
+| `-Storage local` | `local` (volume `upload_data`) hoặc `s3` — thiếu `AWS_*` trong `.env` thì **tự copy** từ `apps/upload-service/.env` (file dev, không nằm trong git)                                                      |
+| `-Domain`        | mặc định `mythfood.tech`, thay vào `NEXT_PUBLIC_*` + `CORS_ORIGIN`                                                                                                                                       |
+| `-Deploy`        | chạy luôn `deploy/vps/deploy.sh` sau khi preflight xanh                                                                                                                                                  |
 
 Trước khi ghi đè, `.env` cũ trên VPS được sao lưu thành `.env.bak-<thời điểm>`.
 Script in **độ dài** của secret chứ không in giá trị, và tự xoá
@@ -137,6 +138,14 @@ Script in **độ dài** của secret chứ không in giá trị, và tự xoá
 > trong volume (image `postgres` chỉ đọc `POSTGRES_PASSWORD` lần `initdb` đầu)
 > → mọi service sẽ `password authentication failed`. VPS đang chạy dữ liệu thì
 > **bỏ** cờ này, hoặc `ALTER USER ... PASSWORD` trước.
+
+> ⚠ 15 biến `JWT_SECRET_*` **phải cùng một giá trị**: `identity-service` KÝ access
+> token bằng `JWT_SECRET_IDENTITY`, 14 service còn lại VERIFY bằng
+> `JWT_SECRET_<SERVICE>` của mình (`docker-compose.yml` map vào `JWT_SECRET`).
+> Lệch khoá ⇒ đăng nhập vẫn 200 nhưng **mọi API trả 401** (đúng lỗi đã xảy ra
+> với bản cũ của `-RotateSecrets`). Bản hiện tại sinh 1 khoá chung;
+> `preflight.sh` FAIL nếu phát hiện chúng khác nhau, và sửa tay thì chỉ cần gán
+> tất cả bằng giá trị `JWT_SECRET_IDENTITY` rồi `docker compose ... up -d`.
 
 ## Test bộ script mà **không cần** VPS
 
@@ -151,17 +160,19 @@ hạ tầng, không cần mạng:
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
-# ==> KẾT QUẢ: 25 PASS, 0 FAIL   (exit 0)
+# ==> KẾT QUẢ: 27 PASS, 0 FAIL   (exit 0)
 
-# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 26 PASS)
+# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 28 PASS)
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" -v "$PWD/.deploy-env:/deployenv:ro" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
 ```
 
-25 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
-`DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / `.env.local`
-đè `.env.production` / `.env.production` trỏ `localhost` / DNS sai / DNS trả 2
+27 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
+`DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / 15 biến
+`JWT_SECRET_*` lệch khoá (đăng nhập OK nhưng mọi API 401) / thiếu 1 biến
+`JWT_SECRET_*` / `.env.local` đè `.env.production` / `.env.production` trỏ
+`localhost` / DNS sai / DNS trả 2
 IP · `verify.sh` exit 0 và exit 1 · `create-admin.sh`: `--help`, thiếu `--phone`,
 SĐT sai, thiếu mật khẩu khi không có TTY, tạo mới → `roles` có `ADMIN`, `409` →
 vẫn cấp quyền, tài khoản không có trong DB → fail, login không thấy `ADMIN` →

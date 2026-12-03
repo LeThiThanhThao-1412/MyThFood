@@ -111,25 +111,22 @@ else
       -X POST "${API}/api/v1/auth/register" \
       -H 'Content-Type: application/json' --data "$reg_body" 2>/dev/null || echo 000)"
   reg_code="${reg_code//[^0-9]/}"
-  case "$reg_code" in
-    200|201)
-      ok "đã tạo tài khoản ${PHONE} (roles gửi CONSUMER — server lọc bỏ ADMIN, phần cấp quyền ở bước 3)"
-      ;;
-    409)
-      warn "tài khoản đã tồn tại — bỏ qua đăng ký, chỉ cấp quyền ADMIN"
-      ;;
-    000)
-      bad "không gọi được ${API}/api/v1/auth/register (Kong chưa chạy? xem: sudo ss -lnt | grep 8000)"
-      head -c 300 "$body_file" 2>/dev/null; echo
-      rm -f "$body_file"
-      exit 1
-      ;;
-    *)
-      bad "đăng ký thất bại (HTTP ${reg_code}): $(head -c 300 "$body_file" 2>/dev/null)"
-      rm -f "$body_file"
-      exit 1
-      ;;
-  esac
+  # identity-service trả 401 (không phải 409) khi SĐT đã tồn tại — nhận diện
+  # bằng nội dung body thay vì chỉ mã HTTP.
+  if [[ "$reg_code" == "200" || "$reg_code" == "201" ]]; then
+    ok "đã tạo tài khoản ${PHONE} (roles gửi CONSUMER — server lọc bỏ ADMIN, phần cấp quyền ở bước 3)"
+  elif grep -qi 'already exists' "$body_file" 2>/dev/null || [[ "$reg_code" == "409" ]]; then
+    warn "tài khoản đã tồn tại — bỏ qua đăng ký, chỉ cấp quyền ADMIN"
+  elif [[ "$reg_code" == "000" ]]; then
+    bad "không gọi được ${API}/api/v1/auth/register (Kong chưa chạy? xem: sudo ss -lnt | grep 8000)"
+    head -c 300 "$body_file" 2>/dev/null; echo
+    rm -f "$body_file"
+    exit 1
+  else
+    bad "đăng ký thất bại (HTTP ${reg_code}): $(head -c 300 "$body_file" 2>/dev/null)"
+    rm -f "$body_file"
+    exit 1
+  fi
   rm -f "$body_file"
 fi
 
@@ -162,7 +159,9 @@ if [[ $psql_rc -ne 0 ]]; then
   exit 1
 fi
 
-roles_now="$(printf '%s' "$roles_out" | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+roles_now="$(printf '%s' "$roles_out" | tr -d '\r' \
+  | grep -viE '^(UPDATE|INSERT|DELETE)( [0-9]+)?$' \
+  | grep -v '^[[:space:]]*$' | tail -1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
 if [[ -z "$roles_now" ]]; then
   bad "không UPDATE được dòng nào — tài khoản ${PHONE} chưa có trong DB (hoặc đã bị xoá mềm)"
   echo "        Đăng ký tài khoản đó trước (app consumer/admin) rồi chạy lại với --promote-only"

@@ -5,8 +5,9 @@
 
 .DESCRIPTION
     Vì sao cần script này: .env ở máy dev (85 dòng) đã có ĐỦ secret thật
-    (DB_PASSWORD, REDIS_PASSWORD, 16 JWT, SERVICE_API_KEY, Stripe, GLM/Gemini)
-    nên không phải gõ lại key nào. Nhưng bê nguyên lên VPS sẽ sai ở 3 chỗ:
+    (DB_PASSWORD, REDIS_PASSWORD, 15 JWT dùng chung 1 khoá, SERVICE_API_KEY,
+    Stripe, GLM/Gemini) nên không phải gõ lại key nào. Nhưng bê nguyên lên VPS
+    sẽ sai ở 3 chỗ:
 
       * docker-compose.prod.yml mặc định STORAGE_DRIVER=s3  -> upload ảnh 500
         (vì .env dev không khai báo STORAGE_DRIVER, chỉ apps/upload-service/.env có)
@@ -17,8 +18,10 @@
       1. đọc .env, chuẩn hoá CRLF -> LF
       2. vá STORAGE_*, UPLOAD_BASE_URL, CORS_ORIGIN, AI_PII_HMAC_SECRET,
          tự tắt AI_ASSISTANT_ENABLED nếu không có key LLM
-      3. -RotateSecrets: sinh mới DB_PASSWORD / REDIS_PASSWORD / 16 JWT /
-         SERVICE_API_KEY / AI_PII_HMAC_SECRET (không dùng chung với máy dev)
+      3. -RotateSecrets: sinh mới DB_PASSWORD / REDIS_PASSWORD / SERVICE_API_KEY /
+         AI_PII_HMAC_SECRET (mỗi biến một giá trị) và MỘT khoá JWT dùng chung cho
+         cả 15 biến JWT_SECRET_* (+ JWT_REFRESH_SECRET_IDENTITY riêng). Sinh
+         riêng lẻ từng JWT_SECRET_<SERVICE> = mọi API trả 401 sau khi đăng nhập.
       4. sinh 4 apps/<app>/.env.production từ bản .example (giữ comment), mượn
          NEXT_PUBLIC_MAPTILER_KEY + NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY từ
          apps/<app>/.env.local đang chạy được
@@ -76,6 +79,19 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Apps = @('consumer-app', 'merchant-app', 'driver-app', 'admin-portal')
+
+# 15 biến JWT_SECRET_* mà docker-compose.yml map vào JWT_SECRET của từng service.
+# identity-service KÝ access token bằng JWT_SECRET_IDENTITY, 14 service còn lại
+# VERIFY bằng biến của riêng mình ⇒ TẤT CẢ phải cùng một giá trị. Sinh mỗi biến
+# một khoá khác nhau (bản cũ của -RotateSecrets) ⇒ đăng nhập OK nhưng mọi API
+# 401. deploy/vps/preflight.sh cũng chặn nếu chúng lệch nhau.
+$JwtKeys = @(
+    'JWT_SECRET_IDENTITY', 'JWT_SECRET_CONSUMER', 'JWT_SECRET_MERCHANT',
+    'JWT_SECRET_ORDER', 'JWT_SECRET_INVENTORY', 'JWT_SECRET_PAYMENT',
+    'JWT_SECRET_DRIVER', 'JWT_SECRET_DISPATCH', 'JWT_SECRET_WALLET',
+    'JWT_SECRET_UPLOAD', 'JWT_SECRET_REVIEW', 'JWT_SECRET_PROMOTION',
+    'JWT_SECRET_NOTIFICATION', 'JWT_SECRET_RESOLUTION', 'JWT_SECRET_CHAT'
+)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot '.deploy-env' }
 
@@ -138,12 +154,24 @@ $changed = New-Object System.Collections.Generic.List[string]
 # --- 1a. Sinh secret mới (tuỳ chọn) ----------------------------------------
 if ($RotateSecrets) {
     Step '1/6  Sinh secret mới (không dùng chung với máy dev)'
-    $pattern = '(?m)^((?:DB_PASSWORD|REDIS_PASSWORD|SERVICE_API_KEY|AI_PII_HMAC_SECRET|JWT_SECRET_[A-Z0-9_]+|JWT_REFRESH_SECRET_[A-Z0-9_]+))=.*$'
-    $secretKeys = [regex]::Matches($raw, $pattern) | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
-    foreach ($k in $secretKeys) {
+    # DB / Redis / service key / HMAC: mỗi biến một giá trị riêng là ĐÚNG
+    # (không có chỗ nào verify chéo các giá trị này).
+    $plainPattern = '(?m)^((?:DB_PASSWORD|REDIS_PASSWORD|SERVICE_API_KEY|AI_PII_HMAC_SECRET))=.*$'
+    $plainKeys = [regex]::Matches($raw, $plainPattern) | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    foreach ($k in $plainKeys) {
         $raw = Set-EnvValue -Text $raw -Key $k -Value (New-Secret) -Changed $changed
     }
-    Say "  sinh mới $($secretKeys.Count) biến: $($secretKeys -join ', ')" Green
+    Say "  sinh mới $($plainKeys.Count) biến: $($plainKeys -join ', ')" Green
+
+    # JWT: MỘT khoá chung cho cả 15 biến (identity ký = service verify).
+    # Biến nào thiếu trong .env thì Set-EnvValue tự thêm — thiếu biến thì service
+    # rơi về secret mặc định trong code -> cũng 401.
+    $jwtShared = New-Secret
+    foreach ($k in $JwtKeys) {
+        $raw = Set-EnvValue -Text $raw -Key $k -Value $jwtShared -Changed $changed
+    }
+    $raw = Set-EnvValue -Text $raw -Key 'JWT_REFRESH_SECRET_IDENTITY' -Value (New-Secret) -Changed $changed
+    Say "  JWT: 1 khoá chung cho $($JwtKeys.Count) biến JWT_SECRET_* + JWT_REFRESH_SECRET_IDENTITY riêng" Green
 }
 
 # --- 1b. Biến docker-compose.prod.yml bắt buộc -----------------------------
