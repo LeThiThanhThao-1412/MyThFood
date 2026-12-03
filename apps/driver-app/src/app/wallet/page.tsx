@@ -325,7 +325,7 @@ export default function DriverWalletPage() {
       {clawback && Number(clawback.totalOpenClawback) > 0 && (
         <div className="bg-white rounded-2xl shadow-sm p-5 border border-red-100">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-[#1a1a2e]">🧾 Nợ cần thanh toán</h3>
               <p className="text-xs text-gray-500 mt-0.5">
                 Trừ tự động từ thu nhập khi ví đủ tiền
@@ -441,13 +441,13 @@ export default function DriverWalletPage() {
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="number"
               value={topupAmount}
               onChange={(e) => setTopupAmount(e.target.value)}
               placeholder={`Số tiền (tối thiểu ${MIN_WITHDRAW.toLocaleString("vi-VN")}đ)`}
-              className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+              className="min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
             />
             <button
               onClick={() => {
@@ -483,13 +483,13 @@ export default function DriverWalletPage() {
           Tối thiểu {MIN_WITHDRAW.toLocaleString("vi-VN")}₫ · Sau rút giữ ≥{" "}
           {MIN_COD_BALANCE.toLocaleString("vi-VN")}₫ · Tối đa 1 lần/ngày
         </p>
-        <div className="flex gap-2 mb-2">
+        <div className="flex flex-col sm:flex-row gap-2 mb-2">
           <input
             type="number"
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
             placeholder="Tối thiểu 50.000đ"
-            className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+            className="min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={async () => {
@@ -544,9 +544,9 @@ export default function DriverWalletPage() {
               className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0"
             >
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`text-xs px-1.5 py-0.5 rounded font-medium ${
+                    className={`shrink-0 text-xs px-1.5 py-0.5 rounded font-medium ${
                       tx.type === "CREDIT"
                         ? "bg-green-100 text-green-700"
                         : tx.type === "DEBIT"

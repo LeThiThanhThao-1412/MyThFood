@@ -364,11 +364,11 @@ export default function MerchantOrdersPage() {
 
   return (
     <MerchantShell>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-extrabold text-[#1a1a2e]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1a1a2e]">
           📋 Quản lý đơn hàng
         </h1>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span
             className={`w-2.5 h-2.5 rounded-full ${status === "connected" ? "bg-green-400" : status === "reconnecting" ? "bg-yellow-400 animate-pulse" : "bg-red-400"}`}
           />

@@ -158,14 +158,16 @@ export default function DriverEarningsPage() {
         <p className="text-3xl font-extrabold mt-1">
           {totalEarnings.toLocaleString("vi-VN")}₫
         </p>
-        <div className="mt-4 pt-4 border-t border-white/20 flex justify-between">
-          <div>
+        <div className="mt-4 pt-4 border-t border-white/20 grid grid-cols-3 gap-2">
+          <div className="min-w-0">
             <p className="text-xs text-white/60">Đơn đã giao</p>
-            <p className="text-lg font-bold">{totalOrders}</p>
+            <p className="text-sm sm:text-lg font-bold break-words">
+              {totalOrders}
+            </p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-white/60">TB mỗi đơn</p>
-            <p className="text-lg font-bold">
+            <p className="text-sm sm:text-lg font-bold break-words">
               {totalOrders > 0
                 ? Math.round(totalEarnings / totalOrders).toLocaleString(
                     "vi-VN",
@@ -174,9 +176,9 @@ export default function DriverEarningsPage() {
               ₫
             </p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-white/60">Hôm nay</p>
-            <p className="text-lg font-bold">
+            <p className="text-sm sm:text-lg font-bold break-words">
               {todayEarnings.toLocaleString("vi-VN")}₫
             </p>
           </div>
@@ -209,9 +211,9 @@ export default function DriverEarningsPage() {
 
       {/* Chart */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="font-bold text-[#1a1a2e]">📊 Biểu đồ thu nhập</h3>
-          <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+          <div className="flex gap-1 bg-gray-100 rounded-lg p-1 shrink-0">
             {(["day", "week", "month"] as const).map((p) => (
               <button
                 key={p}

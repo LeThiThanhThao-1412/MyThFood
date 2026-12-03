@@ -672,104 +672,113 @@ export default function RestaurantDetailPage() {
                             return (
                               <div
                                 key={item.id}
-                                className="bg-white rounded-2xl shadow-sm p-4 sm:p-5 flex items-center gap-4 justify-between hover:shadow-md transition-all"
+                                className="bg-white rounded-2xl shadow-sm p-3 sm:p-5 hover:shadow-md transition-all"
                               >
-                                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                                {/* Bố cục 2 cột [ảnh] | [thông tin + giá + nút] để
+                                    tên món không bị bóp còn 1 ký tự trên mobile. */}
+                                <div className="flex items-start gap-3">
                                   {item.imageUrl ? (
                                     <img
                                       src={item.imageUrl}
                                       alt={item.name}
-                                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 bg-gray-100"
+                                      className="w-20 h-20 shrink-0 rounded-xl object-cover bg-gray-100"
                                     />
                                   ) : (
-                                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-gradient-to-br from-[#f093fb] to-[#f5576c] flex items-center justify-center text-2xl shrink-0">
+                                    <div className="w-20 h-20 shrink-0 rounded-xl bg-gradient-to-br from-[#f093fb] to-[#f5576c] flex items-center justify-center text-2xl">
                                       🍽️
                                     </div>
                                   )}
-                                  <div className="min-w-0">
-                                    <h4 className="font-semibold text-gray-800 truncate">
-                                      {item.name}
-                                    </h4>
+                                  <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <h4 className="font-semibold text-gray-800 text-sm sm:text-base line-clamp-2 leading-snug">
+                                        {item.name}
+                                      </h4>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleToggleFavoriteDish(item)
+                                        }
+                                        aria-label={
+                                          favDishes.isFavorite(item.id)
+                                            ? "Bỏ yêu thích món"
+                                            : "Yêu thích món"
+                                        }
+                                        title={
+                                          favDishes.isFavorite(item.id)
+                                            ? "Bỏ yêu thích món"
+                                            : "Yêu thích món ăn"
+                                        }
+                                        className={`shrink-0 text-lg leading-none transition-transform hover:scale-125 ${
+                                          favDishes.isFavorite(item.id)
+                                            ? ""
+                                            : "grayscale opacity-60"
+                                        }`}
+                                      >
+                                        {favDishes.isFavorite(item.id)
+                                          ? "❤️"
+                                          : "🤍"}
+                                      </button>
+                                    </div>
                                     {item.description && (
-                                      <p className="text-sm text-gray-500 mt-0.5 line-clamp-2">
+                                      <p className="text-xs text-gray-500 line-clamp-1 mt-0.5">
                                         {item.description}
                                       </p>
                                     )}
+                                    <div className="flex items-center justify-between gap-2 mt-2">
+                                      <div className="flex flex-col items-start min-w-0">
+                                        {fsItem && (
+                                          <span className="text-[10px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                                            🔥 FLASH SALE
+                                          </span>
+                                        )}
+                                        <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+                                          {fsItem && (
+                                            <span className="text-xs text-gray-400 line-through">
+                                              {item.price?.toLocaleString(
+                                                "vi-VN",
+                                              )}
+                                              ₫
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`font-bold text-base ${fsItem ? "text-red-500" : "text-[#ff6b35]"}`}
+                                          >
+                                            {(fsItem
+                                              ? Number(fsItem.salePrice)
+                                              : item.price
+                                            )?.toLocaleString("vi-VN")}
+                                            ₫
+                                          </span>
+                                        </span>
+                                        {fsItem && (
+                                          <span className="text-[10px] text-gray-400 whitespace-nowrap">
+                                            Tối đa{" "}
+                                            {Number(fsItem.limitPerUser) || 1}{" "}
+                                            suất/khách
+                                          </span>
+                                        )}
+                                      </div>
+                                      <button
+                                        onClick={() => handleAddToCart(item)}
+                                        disabled={!canOrder}
+                                        className={`shrink-0 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                                          !canOrder
+                                            ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                            : isAdded
+                                              ? "bg-green-500 text-white scale-105"
+                                              : "bg-[#ff6b35] text-white hover:bg-orange-600 shadow-md shadow-orange-200"
+                                        }`}
+                                      >
+                                        {merchant?.isOpen === false
+                                          ? "Đóng cửa"
+                                          : merchant?.isOpenNow === false
+                                            ? "Ngoài giờ"
+                                            : isAdded
+                                              ? "✅ Đã thêm"
+                                              : "+ Thêm"}
+                                      </button>
+                                    </div>
                                   </div>
-                                </div>
-                                <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleToggleFavoriteDish(item)
-                                    }
-                                    aria-label={
-                                      favDishes.isFavorite(item.id)
-                                        ? "Bỏ yêu thích món"
-                                        : "Yêu thích món"
-                                    }
-                                    title={
-                                      favDishes.isFavorite(item.id)
-                                        ? "Bỏ yêu thích món"
-                                        : "Yêu thích món ăn"
-                                    }
-                                    className={`text-lg transition-transform hover:scale-125 ${
-                                      favDishes.isFavorite(item.id)
-                                        ? ""
-                                        : "grayscale opacity-60"
-                                    }`}
-                                  >
-                                    {favDishes.isFavorite(item.id)
-                                      ? "❤️"
-                                      : "🤍"}
-                                  </button>
-                                  <span className="flex flex-col items-end whitespace-nowrap">
-                                    {fsItem && (
-                                      <span className="text-[10px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full">
-                                        🔥 FLASH SALE
-                                      </span>
-                                    )}
-                                    {fsItem && (
-                                      <span className="text-xs text-gray-400 line-through">
-                                        {item.price?.toLocaleString("vi-VN")}₫
-                                      </span>
-                                    )}
-                                    <span
-                                      className={`font-bold text-base ${fsItem ? "text-red-500" : "text-[#ff6b35]"}`}
-                                    >
-                                      {(fsItem
-                                        ? Number(fsItem.salePrice)
-                                        : item.price
-                                      )?.toLocaleString("vi-VN")}
-                                      ₫
-                                    </span>
-                                    {fsItem && (
-                                      <span className="text-[10px] text-gray-400 whitespace-nowrap">
-                                        Tối đa{" "}
-                                        {Number(fsItem.limitPerUser) || 1}{" "}
-                                        suất/khách
-                                      </span>
-                                    )}
-                                  </span>
-                                  <button
-                                    onClick={() => handleAddToCart(item)}
-                                    disabled={!canOrder}
-                                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
-                                      !canOrder
-                                        ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                                        : isAdded
-                                          ? "bg-green-500 text-white scale-105"
-                                          : "bg-[#ff6b35] text-white hover:bg-orange-600 shadow-md shadow-orange-200"
-                                    }`}
-                                  >
-                                    {merchant?.isOpen === false
-                                      ? "Đóng cửa"
-                                      : merchant?.isOpenNow === false
-                                        ? "Ngoài giờ"
-                                        : isAdded
-                                          ? "✅ Đã thêm"
-                                          : "+ Thêm"}
-                                  </button>
                                 </div>
                               </div>
                             );

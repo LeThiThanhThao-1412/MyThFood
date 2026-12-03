@@ -607,37 +607,39 @@ export default function DriverDashboardPage() {
       <LocationGate />
       <div className="min-h-screen bg-[#f0f2f5] flex flex-col w-full">
         {/* ≡≡≡≡≡ HEADER ≡≡≡≡≡ */}
-        <header className="bg-[#1a1a2e] px-4 sm:px-6 py-4 text-white w-full">
+        <header className="bg-[#1a1a2e] px-3 sm:px-6 py-4 text-white w-full">
           <div className="max-w-[1600px] mx-auto w-full">
-            <div className="flex items-center justify-between">
-              <div className="text-xl sm:text-2xl font-extrabold">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xl sm:text-2xl font-extrabold shrink-0">
                 MyTh<span className="text-[#ff6b35]">Food</span>
               </div>
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/location"
-                  className="text-xl hover:scale-110 transition-transform"
-                  title="Cập nhật vị trí"
-                >
-                  📍
-                </Link>
-                <Link
-                  href="/complaints"
-                  className="text-xl hover:scale-110 transition-transform"
-                  title="Khiếu nại & hỗ trợ"
-                >
-                  🛡️
-                </Link>
+              <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                <div className="hidden sm:flex items-center gap-3">
+                  <Link
+                    href="/location"
+                    className="text-lg sm:text-xl hover:scale-110 transition-transform"
+                    title="Cập nhật vị trí"
+                  >
+                    📍
+                  </Link>
+                  <Link
+                    href="/complaints"
+                    className="text-lg sm:text-xl hover:scale-110 transition-transform"
+                    title="Khiếu nại & hỗ trợ"
+                  >
+                    🛡️
+                  </Link>
+                </div>
                 <button
                   onClick={() => setChatListOpen(true)}
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Tin nhắn"
                 >
                   💬
                 </button>
                 <button
                   onClick={() => setShowDeliveredDrawer(true)}
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Lịch sử đơn"
                 >
                   📦
@@ -647,15 +649,20 @@ export default function DriverDashboardPage() {
                     </span>
                   )}
                 </button>
-                <NotificationBell userId={user?.id} />
+                <div className="hidden sm:block">
+                  <NotificationBell userId={user?.id} />
+                </div>
                 <button
                   onClick={() => {
                     clearAuth();
                     router.push("/");
                   }}
-                  className="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition"
+                  title="Đăng xuất"
+                  aria-label="Đăng xuất"
+                  className="text-xs bg-white/10 hover:bg-white/20 px-2 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap"
                 >
-                  Đăng xuất
+                  <span className="sm:hidden">⎋</span>
+                  <span className="hidden sm:inline">Đăng xuất</span>
                 </button>
               </div>
             </div>
@@ -696,9 +703,9 @@ export default function DriverDashboardPage() {
         </header>
 
         {/* ≡≡≡≡≡ MAIN ≡≡≡≡≡ */}
-        <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 w-full">
+        <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full">
           {/* ─── QUICK ACTIONS ─── */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-6">
             {[
               {
                 icon: "💰",
@@ -728,16 +735,18 @@ export default function DriverDashboardPage() {
               <Link
                 key={a.href}
                 href={a.href}
-                className={`bg-gradient-to-br ${a.color} rounded-2xl p-4 text-center text-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all`}
+                className={`bg-gradient-to-br ${a.color} rounded-2xl p-3 sm:p-4 text-center text-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all`}
               >
                 <span className="text-2xl block mb-1">{a.icon}</span>
-                <span className="text-xs font-semibold">{a.label}</span>
+                <span className="text-xs font-semibold whitespace-nowrap">
+                  {a.label}
+                </span>
               </Link>
             ))}
           </div>
 
           {/* ─── EARNINGS ─── */}
-          <div className="bg-white rounded-2xl shadow-sm p-5 grid grid-cols-3 gap-4 text-center mb-6">
+          <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-5 grid grid-cols-3 gap-2 sm:gap-4 text-center mb-6">
             {[
               {
                 label: "Hôm nay",
@@ -755,10 +764,12 @@ export default function DriverDashboardPage() {
                 color: "text-[#2ecc71]",
               },
             ].map((s, i) => (
-              <div key={i}>
-                <p className="text-xs text-gray-400">{s.label}</p>
+              <div key={i} className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-gray-400">
+                  {s.label}
+                </p>
                 <p
-                  className={`text-lg sm:text-xl font-extrabold mt-0.5 ${s.color}`}
+                  className={`text-sm sm:text-xl font-extrabold mt-0.5 break-words ${s.color}`}
                 >
                   {s.value}
                 </p>

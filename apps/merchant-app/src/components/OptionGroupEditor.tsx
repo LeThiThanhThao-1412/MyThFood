@@ -85,14 +85,14 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-gray-700">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-gray-700 min-w-0 break-words">
           🧩 Nhóm tùy chọn (tùy biến món)
         </span>
         <button
           type="button"
           onClick={addGroup}
-          className="text-xs bg-[#ff6b35] text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-orange-600 transition"
+          className="shrink-0 whitespace-nowrap text-xs bg-[#ff6b35] text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-orange-600 transition"
         >
           + Thêm nhóm
         </button>
@@ -109,33 +109,36 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
           key={g.id}
           className="border border-gray-200 rounded-xl p-3 space-y-2 bg-gray-50"
         >
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               value={g.name}
               onChange={(e) => patchGroup(g.id, { name: e.target.value })}
               placeholder="Tên nhóm (VD: Vị)"
-              className="flex-1 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
+              className="min-w-0 flex-1 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
             />
-            <select
-              value={g.type}
-              onChange={(e) =>
-                patchGroup(g.id, { type: e.target.value as OptionGroupType })
-              }
-              className="bg-white rounded-lg px-2 py-2 text-sm border outline-none"
-            >
-              {(Object.keys(TYPE_LABELS) as OptionGroupType[]).map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABELS[t]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => removeGroup(g.id)}
-              className="text-red-500 text-xs font-semibold shrink-0"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-2">
+              <select
+                value={g.type}
+                onChange={(e) =>
+                  patchGroup(g.id, { type: e.target.value as OptionGroupType })
+                }
+                className="min-w-0 flex-1 sm:flex-none bg-white rounded-lg px-2 py-2 text-sm border outline-none"
+              >
+                {(Object.keys(TYPE_LABELS) as OptionGroupType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => removeGroup(g.id)}
+                className="text-red-500 text-xs font-semibold shrink-0 px-1 py-2"
+                aria-label="Xóa nhóm tùy chọn"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <label className="flex items-center gap-2 text-xs text-gray-600">
@@ -150,14 +153,14 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
           {g.type === "TOGGLE" ? (
             <div className="space-y-1">
               {g.options.slice(0, 1).map((o) => (
-                <div key={o.id} className="flex gap-2">
+                <div key={o.id} className="flex flex-wrap items-center gap-2">
                   <input
                     value={o.name}
                     onChange={(e) =>
                       patchOption(g.id, o.id, { name: e.target.value })
                     }
                     placeholder="Tên (VD: Có hành)"
-                    className="flex-1 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
+                    className="min-w-0 flex-1 basis-full sm:basis-0 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
                   />
                   <input
                     type="number"
@@ -168,7 +171,7 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
                       })
                     }
                     placeholder="+/-đ"
-                    className="w-24 bg-white rounded-lg px-2 py-2 text-sm border outline-none"
+                    className="min-w-0 flex-1 sm:flex-none sm:w-24 bg-white rounded-lg px-2 py-2 text-sm border outline-none"
                   />
                 </div>
               ))}
@@ -179,14 +182,14 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
           ) : (
             <>
               {g.options.map((o) => (
-                <div key={o.id} className="flex gap-2">
+                <div key={o.id} className="flex flex-wrap items-center gap-2">
                   <input
                     value={o.name}
                     onChange={(e) =>
                       patchOption(g.id, o.id, { name: e.target.value })
                     }
                     placeholder="Tên tùy chọn (VD: Cay vừa)"
-                    className="flex-1 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
+                    className="min-w-0 flex-1 basis-full sm:basis-0 bg-white rounded-lg px-3 py-2 text-sm border outline-none focus:border-[#ff6b35]"
                   />
                   <input
                     type="number"
@@ -197,12 +200,13 @@ export default function OptionGroupEditor({ value, onChange }: Props) {
                       })
                     }
                     placeholder="+/-đ"
-                    className="w-24 bg-white rounded-lg px-2 py-2 text-sm border outline-none"
+                    className="min-w-0 flex-1 sm:flex-none sm:w-24 bg-white rounded-lg px-2 py-2 text-sm border outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => removeOption(g.id, o.id)}
-                    className="text-red-400 text-sm shrink-0"
+                    className="text-red-400 text-sm shrink-0 px-1 py-2"
+                    aria-label="Xóa tùy chọn"
                   >
                     ✕
                   </button>

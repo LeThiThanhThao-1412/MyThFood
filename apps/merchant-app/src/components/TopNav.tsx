@@ -32,8 +32,8 @@ export default function TopNav({
   const { newOrderCount } = useMerchantSocket();
 
   return (
-    <header className="sticky top-0 z-50 bg-[#1a1a2e] text-white shadow-md">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-50 bg-[#1a1a2e] text-white shadow-md w-full">
+      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <Link
           href="/dashboard"
           className="text-lg sm:text-xl font-extrabold shrink-0"
@@ -41,7 +41,9 @@ export default function TopNav({
           MyTh<span className="text-[#ff6b35]">Food</span>
         </Link>
 
-        <nav className="flex items-center gap-1 overflow-x-auto hide-scrollbar">
+        {/* min-w-0 + flex-1: bắt buộc để overflow-x-auto hoạt động,
+            nếu không nav sẽ đẩy header rộng hơn viewport trên mobile. */}
+        <nav className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto hide-scrollbar">
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === "/orders"
@@ -51,7 +53,7 @@ export default function TopNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                className={`relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
                   active
                     ? "bg-[#ff6b35] text-white"
                     : "text-white/70 hover:bg-white/10 hover:text-white"
@@ -69,7 +71,7 @@ export default function TopNav({
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {merchantName && (
             <span className="hidden md:block text-sm text-white/70 truncate max-w-[140px]">
               {merchantName}
@@ -88,9 +90,12 @@ export default function TopNav({
               clearAuth();
               router.push("/");
             }}
-            className="text-xs text-white/70 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition whitespace-nowrap"
+            title="Đăng xuất"
+            aria-label="Đăng xuất"
+            className="text-xs text-white/70 hover:text-white bg-white/10 hover:bg-white/20 px-2 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap"
           >
-            Đăng xuất
+            <span className="sm:hidden">⎋</span>
+            <span className="hidden sm:inline">Đăng xuất</span>
           </button>
         </div>
       </div>

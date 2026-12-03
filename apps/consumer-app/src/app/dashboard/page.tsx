@@ -396,12 +396,12 @@ export default function DashboardPage() {
       <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
         {/* ===== TOP NAVBAR ===== */}
         <header className="bg-white shadow-sm sticky top-0 z-50">
-          <div className="max-w-[1920px] mx-auto px-6">
-            <div className="flex items-center justify-between h-16 gap-4">
+          <div className="max-w-[1920px] mx-auto px-3 sm:px-6">
+            <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
               {/* Logo */}
               <Link
                 href="/dashboard"
-                className="text-2xl font-extrabold text-[#ff6b35] shrink-0"
+                className="text-xl sm:text-2xl font-extrabold text-[#ff6b35] shrink-0"
               >
                 MyTh<span className="text-[#1a1a2e]">Food</span>
               </Link>
@@ -443,18 +443,18 @@ export default function DashboardPage() {
               </form>
 
               {/* Right side */}
-              <div className="flex items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-4">
                 {/* Orders + Cart (drawer triggers) */}
                 <button
                   onClick={() => setRecentOrdersOpen(true)}
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Đơn hàng gần đây"
                 >
                   📋
                 </button>
                 <button
                   onClick={() => setCartOpen(true)}
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                 >
                   🛒
                   {cartCount > 0 && (
@@ -467,7 +467,7 @@ export default function DashboardPage() {
                 {/* Wallet */}
                 <Link
                   href="/wallet"
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Ví của tôi"
                 >
                   💰
@@ -476,7 +476,7 @@ export default function DashboardPage() {
                 {/* Khiếu nại / giải quyết sự cố */}
                 <Link
                   href="/complaints"
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Khiếu nại & hỗ trợ"
                 >
                   🛡️
@@ -485,7 +485,7 @@ export default function DashboardPage() {
                 {/* Chat */}
                 <button
                   onClick={() => setChatListOpen(true)}
-                  className="relative text-xl hover:scale-110 transition-transform"
+                  className="relative text-lg sm:text-xl hover:scale-110 transition-transform"
                   title="Tin nhắn"
                 >
                   💬
@@ -500,7 +500,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2 sm:gap-3">
                   <Link
                     href="/profile"
-                    className="w-9 h-9 bg-[#ff6b35] rounded-full flex items-center justify-center text-white font-bold text-sm hover:scale-105 transition-transform"
+                    className="w-8 h-8 sm:w-9 sm:h-9 bg-[#ff6b35] rounded-full flex items-center justify-center text-white font-bold text-xs sm:text-sm hover:scale-105 transition-transform shrink-0"
                   >
                     {user?.fullName?.charAt(0)?.toUpperCase() || "?"}
                   </Link>
@@ -531,7 +531,7 @@ export default function DashboardPage() {
         {/* w-full: là flex item của cột flex-col — nếu để bề rộng auto, fit-content
             của dải danh mục / flash sale (shrink-0) sẽ kéo cả trang rộng hơn
             viewport và gây kéo ngang. */}
-        <div className="w-full max-w-[1920px] mx-auto px-6 py-6">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
           {/* Mobile search */}
           <form
             onSubmit={(e) => {
@@ -791,7 +791,7 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="p-3">
-                        <div className="text-sm font-semibold text-gray-800 line-clamp-1">
+                        <div className="text-sm font-semibold text-gray-800 line-clamp-2 leading-snug">
                           {d.name}
                         </div>
                         <div className="text-xs text-gray-400 line-clamp-1 mt-0.5">
@@ -840,7 +840,7 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="p-3">
-                        <div className="text-sm font-semibold text-gray-800 line-clamp-1">
+                        <div className="text-sm font-semibold text-gray-800 line-clamp-2 leading-snug">
                           {m.name}
                         </div>
                         <div className="text-xs text-gray-400 line-clamp-1 mt-0.5">
@@ -883,7 +883,7 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="p-3">
-                        <div className="text-sm font-semibold text-gray-800 line-clamp-1">
+                        <div className="text-sm font-semibold text-gray-800 line-clamp-2 leading-snug">
                           {d.name}
                         </div>
                         <div className="text-xs text-gray-400 line-clamp-1 mt-0.5">
@@ -944,10 +944,10 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         <div className="p-3">
-                          <p className="font-semibold text-gray-800 truncate">
+                          <p className="font-semibold text-gray-800 line-clamp-2 leading-snug break-words">
                             {m.name}
                           </p>
-                          <p className="text-xs text-gray-400 truncate mt-0.5">
+                          <p className="text-xs text-gray-400 line-clamp-1 mt-0.5">
                             {m.address}
                           </p>
                         </div>
@@ -994,10 +994,10 @@ export default function DashboardPage() {
                           </div>
                         )}
                         <div className="p-3">
-                          <p className="font-semibold text-gray-800 truncate">
+                          <p className="font-semibold text-gray-800 line-clamp-2 leading-snug break-words">
                             {d.name}
                           </p>
-                          <p className="text-xs text-gray-400 truncate mt-0.5">
+                          <p className="text-xs text-gray-400 line-clamp-1 mt-0.5">
                             {d.merchantName}
                           </p>
                           {typeof d.price === "number" && (
@@ -1089,7 +1089,7 @@ export default function DashboardPage() {
                                 {(m.name || "?")[0]}
                               </div>
                             )}
-                            <h3 className="font-bold text-gray-800 truncate">
+                            <h3 className="font-bold text-gray-800 line-clamp-1 min-w-0">
                               {m.name}
                             </h3>
                           </div>

@@ -34,9 +34,9 @@ export default function ConsumerShell({
   return (
     <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
       {title && (
-        <header className="bg-[#1a1a2e] px-6 py-4 text-white sticky top-0 z-50">
-          <div className="max-w-[1280px] mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="bg-[#1a1a2e] px-4 sm:px-6 py-4 text-white sticky top-0 z-50">
+          <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               {backHref && (
                 <button
                   onClick={() => router.push(backHref)}
@@ -56,7 +56,7 @@ export default function ConsumerShell({
       )}
 
       <main
-        className={`flex-1 w-full mx-auto px-6 py-6 pb-24 lg:pb-6 ${contentClassName}`}
+        className={`flex-1 w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-6 ${contentClassName}`}
       >
         {children}
       </main>

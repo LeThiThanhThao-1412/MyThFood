@@ -228,8 +228,8 @@ export default function MerchantDashboardPage() {
   return (
     <MerchantShell>
       {/* ─── TOP BAR ─── */}
-      <header className="bg-white rounded-2xl shadow-sm mx-4 mt-5 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="bg-white rounded-2xl shadow-sm px-4 sm:px-6 py-4 flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {merchant.logoUrl ? (
             <img
               src={merchant.logoUrl}
@@ -241,16 +241,17 @@ export default function MerchantDashboardPage() {
               {(merchant.name || "?")[0].toUpperCase()}
             </div>
           )}
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-[#1a1a2e] truncate">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-xl font-bold text-[#1a1a2e] break-words leading-snug">
               👋 Xin chào, {merchant.name}!
             </h1>
-            <p className="text-sm text-gray-400">
+            <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
               {activeCount > 0
                 ? `Hôm nay có ${pendingCount} đơn hàng mới`
                 : "Chưa có đơn hàng mới"}
             </p>
-            <p className="text-xs text-gray-400 mt-0.5 truncate">
+            {/* Địa chỉ dài: cho phép xuống dòng thay vì cắt cụt trên mobile. */}
+            <p className="text-xs text-gray-400 mt-0.5 break-words line-clamp-2">
               📍 {merchant.address || "Chưa có địa chỉ"}
               {merchant.latitude != null && merchant.longitude != null
                 ? ` (${Number(merchant.latitude).toFixed(6)}, ${Number(merchant.longitude).toFixed(6)})`
@@ -258,32 +259,25 @@ export default function MerchantDashboardPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-          <button className="relative text-xl">
-            🔔
-            {pendingCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-[#ff6b35] rounded-full" />
-            )}
-          </button>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             href="/menu"
-            className="hidden sm:inline-block bg-[#ff6b35] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
+            className="hidden sm:inline-block bg-[#ff6b35] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-orange-600 transition whitespace-nowrap"
           >
             + Thêm món
           </Link>
-          <button
-            onClick={() => {
-              clearAuth();
-              router.push("/");
-            }}
-            className="text-xs text-gray-400 hover:text-red-500 transition bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-lg"
+          <Link
+            href="/menu"
+            title="Thêm món"
+            aria-label="Thêm món"
+            className="sm:hidden bg-[#ff6b35] text-white w-9 h-9 rounded-xl flex items-center justify-center text-lg font-semibold hover:bg-orange-600 transition shrink-0"
           >
-            Đăng xuất
-          </button>
+            +
+          </Link>
         </div>
       </header>
 
-      <div className="px-4 py-6">
+      <div className="pb-6">
         {/* ─── STATS ─── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {[

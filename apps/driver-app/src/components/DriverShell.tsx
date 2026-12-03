@@ -130,15 +130,18 @@ export default function DriverShell({
               clearAuth();
               router.push("/");
             }}
-            className="text-xs text-white/70 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition whitespace-nowrap shrink-0"
+            title="Đăng xuất"
+            aria-label="Đăng xuất"
+            className="text-xs text-white/70 hover:text-white bg-white/10 hover:bg-white/20 px-2 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap shrink-0"
           >
-            Đăng xuất
+            <span className="sm:hidden">⎋</span>
+            <span className="hidden sm:inline">Đăng xuất</span>
           </button>
         </div>
       </header>
 
       <main
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-6 ${contentClassName}`}
+        className={`flex-1 w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-6 ${contentClassName}`}
       >
         {children}
       </main>

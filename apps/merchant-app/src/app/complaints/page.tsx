@@ -505,13 +505,13 @@ export default function ComplaintsPage() {
 
   return (
     <MerchantShell contentClassName="max-w-3xl">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-extrabold text-[#1a1a2e]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1a1a2e]">
           🛡️ Trợ giúp & Khiếu nại
         </h1>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff6b35] text-white hover:bg-[#e85a26]"
+          className="self-start sm:self-auto shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff6b35] text-white hover:bg-[#e85a26]"
         >
           + Khiếu nại
         </button>

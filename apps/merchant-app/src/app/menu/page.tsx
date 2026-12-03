@@ -292,8 +292,8 @@ export default function MenuPage() {
 
   return (
     <MerchantShell>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-extrabold text-[#1a1a2e]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1a1a2e]">
           🍽️ Quản lý thực đơn
         </h1>
         <div className="flex items-center gap-2 flex-wrap">
@@ -311,20 +311,20 @@ export default function MenuPage() {
               setOptionGroups([]);
               setShowForm(true);
             }}
-            className="bg-[#ff6b35] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
+            className="whitespace-nowrap bg-[#ff6b35] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
           >
             + Thêm món
           </button>
           <button
             onClick={downloadMenuTemplate}
-            className="bg-white border border-gray-200 text-gray-600 px-3 py-2 rounded-xl text-sm font-medium hover:bg-gray-50 transition"
+            className="whitespace-nowrap bg-white border border-gray-200 text-gray-600 px-3 py-2 rounded-xl text-sm font-medium hover:bg-gray-50 transition"
           >
             ⬇️ Tải file mẫu
           </button>
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
-            className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-green-700 transition disabled:opacity-50"
+            className="whitespace-nowrap bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-green-700 transition disabled:opacity-50"
           >
             {importing ? "Đang nhập..." : "📥 Nhập menu"}
           </button>
@@ -427,7 +427,7 @@ export default function MenuPage() {
             </span>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full">
           <input
             value={newCategoryName}
             onChange={(e) => setNewCategoryName(e.target.value)}
@@ -435,11 +435,11 @@ export default function MenuPage() {
               if (e.key === "Enter") handleAddCategory();
             }}
             placeholder="Tên danh mục mới (VD: Trà sữa)"
-            className="flex-1 bg-gray-50 rounded-xl px-4 py-2.5 text-sm border outline-none focus:border-[#ff6b35]"
+            className="min-w-0 flex-1 bg-gray-50 rounded-xl px-3 sm:px-4 py-2.5 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={handleAddCategory}
-            className="bg-[#ff6b35] text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
+            className="shrink-0 whitespace-nowrap bg-[#ff6b35] text-white px-3 sm:px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-orange-600 transition"
           >
             + Thêm
           </button>

@@ -6,6 +6,15 @@
   body {
     @apply bg-[#f0f2f5] text-[#1a1a2e];
   }
+
+  /* Chặn tràn ngang trên mobile (dải trắng bên phải khi một phần tử
+     rộng hơn viewport). Dùng `clip` để không phá position: sticky. */
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
 }
 
 /* Hide scrollbar for horizontal scroll */
