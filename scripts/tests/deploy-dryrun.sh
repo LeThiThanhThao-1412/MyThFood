@@ -84,7 +84,12 @@ elif [[ "$out" == /dev/stdout ]]; then
 fi
 EOF
 
-printf '#!/bin/bash\nexit 0\n' > "$STUB/ss"
+cat > "$STUB/ss" <<'EOF'
+#!/bin/bash
+# DRY_SS = một dòng giả lập `ss -lntp` (dùng cho ca kiểm tra cổng 80/443)
+[[ -n "${DRY_SS:-}" ]] && printf '%s\n' "$DRY_SS"
+exit 0
+EOF
 printf '#!/bin/bash\nprintf "               total        used        free\\nMem:           3.8Gi       1.0Gi       2.8Gi\\n"\n' > "$STUB/free"
 printf '#!/bin/bash\n[[ "${DRY_SWAP:-1}" == "1" ]] && echo "/swapfile file 4G 0B -2"\nexit 0\n' > "$STUB/swapon"
 for c in pnpm pm2 caddy node git npm npx systemctl install; do
@@ -178,6 +183,16 @@ mk_env
 sed -i '/^JWT_SECRET_CHAT=/d' .env
 chk "thieu 1 bien JWT_SECRET_* -> FAIL" 1 "/15 biến JWT_SECRET_*" "" -- \
     bash deploy/vps/preflight.sh
+
+mk_env
+chk "port 443 bi nginx chiem -> FAIL" 1 "bị tiến trình KHÁC chiếm" "" -- \
+    env DRY_SS='LISTEN 0 1024 *:443 *:* users:(("nginx",pid=1,fd=8))' bash deploy/vps/preflight.sh
+
+# User thường (azureuser) không đọc được tên tiến trình trong `ss -lntp` -> trước
+# đây script FAIL oan dù Caddy đang giữ 80/443 (đúng lỗi gặp trên VPS thật).
+mk_env
+chk "thieu quyen doc ten tien trinh + caddy active -> khong FAIL oan" 0 "nhưng caddy đang active" "" -- \
+    env DRY_SS='LISTEN 0 1024 *:443 *:*' bash deploy/vps/preflight.sh
 
 mk_env
 rm -f .env

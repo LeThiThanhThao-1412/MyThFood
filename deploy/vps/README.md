@@ -160,19 +160,20 @@ hạ tầng, không cần mạng:
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
-# ==> KẾT QUẢ: 27 PASS, 0 FAIL   (exit 0)
+# ==> KẾT QUẢ: 29 PASS, 0 FAIL   (exit 0)
 
-# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 28 PASS)
+# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 30 PASS)
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" -v "$PWD/.deploy-env:/deployenv:ro" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
 ```
 
-27 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
+29 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
 `DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / 15 biến
 `JWT_SECRET_*` lệch khoá (đăng nhập OK nhưng mọi API 401) / thiếu 1 biến
-`JWT_SECRET_*` / `.env.local` đè `.env.production` / `.env.production` trỏ
-`localhost` / DNS sai / DNS trả 2
+`JWT_SECRET_*` / cổng 80-443 bị tiến trình lạ chiếm / thiếu quyền đọc tên tiến
+trình nhưng Caddy vẫn active (không FAIL oan) / `.env.local` đè `.env.production`
+/ `.env.production` trỏ `localhost` / DNS sai / DNS trả 2
 IP · `verify.sh` exit 0 và exit 1 · `create-admin.sh`: `--help`, thiếu `--phone`,
 SĐT sai, thiếu mật khẩu khi không có TTY, tạo mới → `roles` có `ADMIN`, `409` →
 vẫn cấp quyền, tài khoản không có trong DB → fail, login không thấy `ADMIN` →

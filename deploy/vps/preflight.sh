@@ -157,12 +157,27 @@ else
 fi
 
 title "4. Cổng 80/443 trên chính VPS"
+# `ss -lntp` chỉ in tên tiến trình khi chạy bằng root. User thường (azureuser) sẽ
+# thấy cột process TRỐNG ⇒ script tưởng "tiến trình khác" chiếm 80/443 dù Caddy
+# đang giữ. Vì vậy: dùng `sudo -n` nếu có, và nếu vẫn không đọc được tên tiến
+# trình thì hỏi systemd thay vì báo FAIL oan.
+ss_bin=(ss -lntp)
+if [[ "$(id -u)" -ne 0 ]] && sudo -n true 2>/dev/null; then
+  ss_bin=(sudo -n ss -lntp)
+fi
 for p in 80 443; do
-  line="$(ss -lntp 2>/dev/null | grep -E "[:.]${p}[[:space:]]" | head -1 || true)"
+  line="$("${ss_bin[@]}" 2>/dev/null | grep -E "[:.]${p}[[:space:]]" | head -1 || true)"
   if [[ -z "$line" ]]; then
     ok "port ${p} trống (Caddy sẽ nhận)"
   elif echo "$line" | grep -q 'caddy'; then
     ok "port ${p} do Caddy giữ (đúng)"
+  elif ! echo "$line" | grep -q 'users:'; then
+    # Không đọc được tên tiến trình (thiếu quyền) — kiểm tra bằng systemd.
+    if systemctl is-active --quiet caddy 2>/dev/null; then
+      ok "port ${p} đang bận, không đọc được tên tiến trình (thiếu quyền) nhưng caddy đang active"
+    else
+      bad "port ${p} bị tiến trình KHÁC chiếm: ${line} (không xem được tên — chạy lại bằng sudo để rõ)"
+    fi
   else
     bad "port ${p} bị tiến trình KHÁC chiếm: ${line}"
   fi
