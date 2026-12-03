@@ -22,6 +22,10 @@ build/
 !apps/*/.env.example
 !apps/*/.env.production.example
 
+# scripts/env-to-vps.ps1 sinh .env + 4 .env.production cho VPS vào đây
+# (chứa secret thật -> tuyệt đối không commit)
+.deploy-env/
+
 # IDE
 .vscode/
 .idea/

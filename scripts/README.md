@@ -53,19 +53,20 @@ SELECT count(*) FROM penalties WHERE reason LIKE '%?%';
 
 ## Danh mục script
 
-| File                                      | Việc                                                                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `fix-a13aae84-second-case.sql`            | Mở khoá escrow treo + huỷ bút toán bồi thường ảo của CASE-2026-000002                                                     |
-| `fix-883f25a8-late-delivery-ship-fee.sql` | Đưa đơn giao trễ về đúng chính sách "chỉ hoàn 100% phí ship"                                                              |
-| `fix-mojibake-utf8.sql`                   | Sửa chữ tiếng Việt bị `?` do nạp SQL qua PowerShell pipe                                                                  |
-| `seed-admin-wallet.sql`                   | Nạp 100.000.000 VND vào ví admin (`PLATFORM_DEFAULT` / `PLATFORM`)                                                        |
-| `verify_money_invariants.sql`             | 7 bất biến tiền (số dư = sổ, escrow treo, nợ khấu trừ, …)                                                                 |
-| `db/cleanup-test-users.ps1`               | Dọn user rác (Kong Smoke / CD Smoke, tuỳ chọn seed research) + profile/ví mồ côi; mặc định dry-run, thêm `-Apply` mới xoá |
-| `db/backup-nckh.ps1`                      | Sao lưu 14 CSDL NCKH (`pg_dump -Fc`) + số liệu đối chiếu + `RESTORE.md`                                                   |
-| `db/init-demo-env.ps1`                    | Sinh `.env.demo` (TAG pin, `DB_NAME_<SVC>=mythfood_demo_<svc>`)                                                           |
-| `db/create-demo-dbs.ps1`                  | Tạo 14 CSDL demo rỗng: clone schema từ NCKH (chỉ đọc) + seed `delivery_option_configs`                                    |
-| `db/use-db.ps1`                           | `-Mode status\|demo\|nckh` — chuyển backend giữa hai bộ CSDL bằng 1 lệnh (không tham số = `status`, chỉ xem)              |
-| `db/seed-demo.ps1`                        | Seed bộ demo qua API: tài khoản test + admin (ví 100 triệu) + nhà hàng/tài xế mẫu                                         |
+| File                                      | Việc                                                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env-to-vps.ps1`                          | Sinh `.env` (+ 4 `apps/*/.env.production`) cho VPS từ `.env` máy dev rồi `scp` lên: `-DryRun` xem trước, `-RotateSecrets` sinh secret mới, `-Deploy` chạy luôn |
+| `fix-a13aae84-second-case.sql`            | Mở khoá escrow treo + huỷ bút toán bồi thường ảo của CASE-2026-000002                                                                                          |
+| `fix-883f25a8-late-delivery-ship-fee.sql` | Đưa đơn giao trễ về đúng chính sách "chỉ hoàn 100% phí ship"                                                                                                   |
+| `fix-mojibake-utf8.sql`                   | Sửa chữ tiếng Việt bị `?` do nạp SQL qua PowerShell pipe                                                                                                       |
+| `seed-admin-wallet.sql`                   | Nạp 100.000.000 VND vào ví admin (`PLATFORM_DEFAULT` / `PLATFORM`)                                                                                             |
+| `verify_money_invariants.sql`             | 7 bất biến tiền (số dư = sổ, escrow treo, nợ khấu trừ, …)                                                                                                      |
+| `db/cleanup-test-users.ps1`               | Dọn user rác (Kong Smoke / CD Smoke, tuỳ chọn seed research) + profile/ví mồ côi; mặc định dry-run, thêm `-Apply` mới xoá                                      |
+| `db/backup-nckh.ps1`                      | Sao lưu 14 CSDL NCKH (`pg_dump -Fc`) + số liệu đối chiếu + `RESTORE.md`                                                                                        |
+| `db/init-demo-env.ps1`                    | Sinh `.env.demo` (TAG pin, `DB_NAME_<SVC>=mythfood_demo_<svc>`)                                                                                                |
+| `db/create-demo-dbs.ps1`                  | Tạo 14 CSDL demo rỗng: clone schema từ NCKH (chỉ đọc) + seed `delivery_option_configs`                                                                         |
+| `db/use-db.ps1`                           | `-Mode status\|demo\|nckh` — chuyển backend giữa hai bộ CSDL bằng 1 lệnh (không tham số = `status`, chỉ xem)                                                   |
+| `db/seed-demo.ps1`                        | Seed bộ demo qua API: tài khoản test + admin (ví 100 triệu) + nhà hàng/tài xế mẫu                                                                              |
 
 ## Hai bộ dữ liệu NCKH / DEMO
 

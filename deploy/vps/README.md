@@ -52,6 +52,47 @@ bash deploy/vps/deploy.sh --frontend-only    # chỉ build lại 4 PWA
 > Frontend **bắt buộc** build lại khi đổi domain/API: `NEXT_PUBLIC_*` được nhúng
 > vào bundle lúc `next build`, restart `pm2` không có tác dụng.
 
+## Sinh `.env` + 4 `.env.production` từ máy dev (không gõ lại key nào)
+
+`.env` đang chạy được ở máy dev đã có đủ secret thật (DB, Redis, 16 JWT,
+`SERVICE_API_KEY`, Stripe, GLM/Gemini). Bê nguyên lên VPS thì chỉ sai ở 3 chỗ:
+`docker-compose.prod.yml` mặc định `STORAGE_DRIVER=s3` (upload ảnh 500),
+`CORS_ORIGIN`/`UPLOAD_BASE_URL` còn thiếu hoặc trỏ `localhost`, và
+`apps/*/.env.local` (localhost) **đè** `.env.production` khi `next build`.
+
+[`scripts/env-to-vps.ps1`](../../scripts/env-to-vps.ps1) vá đúng 3 chỗ đó rồi
+`scp` cả 5 file lên VPS:
+
+```powershell
+# 1) xem trước — sinh file ở .deploy-env/, KHÔNG kết nối SSH
+.\scripts\env-to-vps.ps1 -Target azureuser@<ip-vps> -DryRun
+
+# 2) đẩy .env + 4 .env.production lên, tự chạy preflight.sh
+.\scripts\env-to-vps.ps1 -Target azureuser@<ip-vps>
+
+# 3) bộ secret mới tinh (không dùng chung với máy dev) + deploy luôn
+.\scripts\env-to-vps.ps1 -Target azureuser@<ip-vps> -RotateSecrets -Deploy
+```
+
+| Cờ               | Việc                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-DryRun`        | chỉ sinh file trong `.deploy-env/` (đã gitignore) để xem/sửa tay                                                                                    |
+| `-RotateSecrets` | sinh mới `DB_PASSWORD`, `REDIS_PASSWORD`, `SERVICE_API_KEY`, `AI_PII_HMAC_SECRET`, 16 JWT                                                           |
+| `-Tag latest`    | ghi đè `TAG` trong `.env` (mặc định giữ nguyên — tag phải có trên GHCR)                                                                             |
+| `-Storage local` | `local` (volume `upload_data`) hoặc `s3` — thiếu `AWS_*` trong `.env` thì **tự copy** từ `apps/upload-service/.env` (file dev, không nằm trong git) |
+| `-Domain`        | mặc định `mythfood.tech`, thay vào `NEXT_PUBLIC_*` + `CORS_ORIGIN`                                                                                  |
+| `-Deploy`        | chạy luôn `deploy/vps/deploy.sh` sau khi preflight xanh                                                                                             |
+
+Trước khi ghi đè, `.env` cũ trên VPS được sao lưu thành `.env.bak-<thời điểm>`.
+Script in **độ dài** của secret chứ không in giá trị, và tự xoá
+`apps/*/.env.local` còn sót trên VPS.
+
+> ⚠ `-RotateSecrets` đổi luôn `DB_PASSWORD`. Đúng cho **VPS mới** (volume
+> postgres còn rỗng). Nếu Postgres đã có dữ liệu thì mật khẩu thật vẫn là cái
+> trong volume (image `postgres` chỉ đọc `POSTGRES_PASSWORD` lần `initdb` đầu)
+> → mọi service sẽ `password authentication failed`. VPS đang chạy dữ liệu thì
+> **bỏ** cờ này, hoặc `ALTER USER ... PASSWORD` trước.
+
 ## Test bộ script mà **không cần** VPS
 
 `deploy/vps/*.sh` chỉ chạy được trên Linux + Docker thật, nên lỗi runtime
@@ -65,10 +106,16 @@ hạ tầng, không cần mạng:
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
-# ==> KẾT QUẢ: 13 PASS, 0 FAIL   (exit 0)
+# ==> KẾT QUẢ: 15 PASS, 0 FAIL   (exit 0)
+
+# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 16 PASS)
+docker run --rm \
+  -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" -v "$PWD/.deploy-env:/deployenv:ro" \
+  ubuntu:24.04 bash /t/deploy-dryrun.sh
 ```
 
-13 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu / `.env.local`
+15 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
+`DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / `.env.local`
 đè `.env.production` / `.env.production` trỏ `localhost` / DNS sai / DNS trả 2
 IP · `verify.sh` exit 0 và exit 1 · `deploy.sh --help`, tham số lạ, chạy đầy
 đủ, `--backend-only`, `--frontend-only`, tự đổi tên `.env.local` còn sót.

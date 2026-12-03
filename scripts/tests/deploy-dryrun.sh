@@ -112,6 +112,7 @@ ENVF
 rm -rf "$WORK"; mkdir -p "$WORK"
 tar -C "$REPO_DIR" --exclude=./node_modules --exclude=*/node_modules --exclude=./.git \
     --exclude=./.next --exclude=*/.next --exclude=*/dist --exclude=*/coverage \
+    --exclude=./.deploy-env \
     -cf - . 2>/dev/null | tar -C "$WORK" -xf - || { echo "Khong copy duoc repo"; exit 1; }
 cd "$WORK" || exit 1
 # Mô phỏng clone sạch từ GitHub: git không còn .env.local nên bỏ bản sao trên đĩa
@@ -127,6 +128,19 @@ mk_env
 chk "clone sach + .env du -> 0 loi" 0 "Sẵn sàng: bash deploy/vps/deploy.sh" "" -- \
     bash deploy/vps/preflight.sh
 
+# Ca nay sinh ra tu scripts/env-to-vps.ps1: bê .env dev len VPS thi neu bien
+# bat buoc bi trong, preflight PHAI chan lai (neu khong, container chet luc up).
+mk_env
+sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=/' .env
+chk ".env: DB_PASSWORD trong -> FAIL" 1 ".env: DB_PASSWORD chưa được đặt" "" -- \
+    bash deploy/vps/preflight.sh
+
+mk_env
+sed -i '/^AWS_ACCESS_KEY_ID=/d' .env
+chk "s3 thieu AWS_ACCESS_KEY_ID -> FAIL" 1 "thiếu AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_BUCKET_NAME" "" -- \
+    bash deploy/vps/preflight.sh
+
+mk_env
 rm -f .env
 printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/consumer-app/.env.local
 printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/driver-app/.env.production
@@ -141,6 +155,21 @@ rm -f apps/consumer-app/.env.local
 mk_env
 chk "DNS tra 2 IP -> canh bao" 1 "có IP lạ lẫn vào" "" -- \
     env DRY_DNS=extra bash deploy/vps/preflight.sh
+
+# Ca tuy chon: neu mount san bo file do scripts/env-to-vps.ps1 sinh ra
+#   -v "$PWD/.deploy-env:/deployenv:ro"
+# thi kiem luon bo cau hinh do co qua duoc preflight khong (bo qua khi khong mount).
+if [[ -f "${DRY_ENV_DIR:-/deployenv}/.env" ]]; then
+  echo "== .env sinh boi scripts/env-to-vps.ps1 =="
+  cp "${DRY_ENV_DIR:-/deployenv}/.env" .env
+  for app in consumer-app merchant-app driver-app admin-portal; do
+    src="${DRY_ENV_DIR:-/deployenv}/apps/${app}/.env.production"
+    [[ -f "$src" ]] && cp "$src" "apps/${app}/.env.production"
+  done
+  chk "bo .env sinh tu may dev -> preflight xanh" 0 "Sẵn sàng: bash deploy/vps/deploy.sh" "" -- \
+      bash deploy/vps/preflight.sh
+  mk_env
+fi
 
 echo "== verify.sh =="
 chk "he thong OK -> exit 0" 0 "Hệ thống đã sẵn sàng demo." "" -- \

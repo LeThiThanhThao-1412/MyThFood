@@ -8,7 +8,13 @@
 #   • TLS hợp lệ cho cả 8 host (curl fail nếu cert sai → đây là test thật)
 #   • Kong trả lời qua https://api.<domain>
 #   • 4 PWA: manifest.webmanifest + sw.js (điều kiện để "Cài đặt app")
-#   • 3 WebSocket: bắt tay socket.io qua Caddy (namespace /orders /chat /tracking)
+#   • 3 WebSocket: bắt tay engine.io/socket.io qua Caddy
+#     ⚠️ Path bắt tay LUÔN là /socket.io/ — namespace (/orders, /chat, /tracking)
+#        nằm trong packet `40/orders,` chứ KHÔNG nằm trên URL. Client
+#        socket.io-client gọi io("https://ws.<domain>/orders") vẫn request
+#        https://ws.<domain>/socket.io/?EIO=4&transport=polling (xem
+#        node_modules/socket.io-client/build/cjs/url.js → lookup()). Vì vậy
+#        KIỂM TRA BẰNG URL /orders/socket.io/… SẼ LUÔN 404 dù hệ thống chạy đúng.
 #   • Không còn port nào của backend lộ ra 0.0.0.0 trên VPS
 #
 # Exit code 1 = có mục FAIL.
@@ -34,15 +40,29 @@ code_of() { curl -s -o /dev/null -w '%{http_code}' --max-time 12 "$1" 2>/dev/nul
 is_web_ok() { [[ "$1" =~ ^(200|204|301|302|303|307|308|401|403)$ ]]; }
 
 title "1. HTTPS + TLS cho 8 host"
-for h in app merchant driver admin api ws chat track; do
+# 4 host PWA phải trả trang web thật; api/ws/chat/track chỉ phục vụ API/WS nên
+# "/" trả 404 là ĐÚNG thiết kế (Kong/Caddy không có route gốc) — chỉ cần TLS
+# bắt tay được và không phải 5xx.
+for h in app merchant driver admin; do
   url="https://${h}.${DOMAIN}/"
   code="$(code_of "$url")"
   if [[ "$code" == "000" ]]; then
-    bad "${url} không kết nối được (DNS? NSG 443? Caddy chưa chạy? xem: sudo journalctl -u caddy -n 80)"
+    bad "${url} không kết nối được (DNS? NSG 443? pm2 chết? xem: pm2 list)"
   elif is_web_ok "$code"; then
     ok "${url} -> ${code}"
   else
     bad "${url} -> ${code}"
+  fi
+done
+for h in api ws chat track; do
+  url="https://${h}.${DOMAIN}/"
+  code="$(code_of "$url")"
+  if [[ "$code" == "000" ]]; then
+    bad "${url} không kết nối được (DNS? NSG 443? Caddy chưa chạy? xem: sudo journalctl -u caddy -n 80)"
+  elif [[ "$code" -lt 500 ]]; then
+    ok "${url} -> ${code} (TLS OK; 404 ở / là bình thường — host chỉ phục vụ API/WS)"
+  else
+    bad "${url} -> ${code} (backend lỗi 5xx — xem: docker compose ... logs)"
   fi
 done
 echo "  (nếu lỗi cert: sudo journalctl -u caddy | grep -i 'obtain\\|error')"
@@ -72,20 +92,34 @@ for app in app merchant driver admin; do
 done
 
 title "4. WebSocket (socket.io handshake qua Caddy)"
-check_ws() { # $1 = host, $2 = namespace prefix ('' nếu gốc)
-  local url="https://$1/${2}${2:+/}socket.io/?EIO=4&transport=polling"
-  local body code
+check_ws() { # $1 = host, $2 = namespace (/orders | /chat | /tracking) — chỉ để in + kiểm mềm
+  local url="https://$1/socket.io/?EIO=4&transport=polling"
+  local body code sid
   body="$(curl -s --max-time 12 -w '\n%{http_code}' "$url" 2>/dev/null || true)"
-  code="$(echo "$body" | tail -1)"
-  if [[ "$code" == "200" ]] && echo "$body" | head -1 | grep -q '^0'; then
-    ok "${url}"
-  else
-    bad "${url} -> ${code} (Caddy phải proxy NGUYÊN path, không strip)"
+  code="$(printf '%s\n' "$body" | tail -1)"
+  if [[ "$code" != "200" ]] || ! printf '%s\n' "$body" | head -1 | grep -q '^0{'; then
+    bad "${url} -> ${code} (Caddy phải reverse_proxy tới đúng cổng service và giữ nguyên path /socket.io)"
+    return
+  fi
+  sid="$(printf '%s\n' "$body" | head -1 | sed -n 's/^0{"sid":"\([^"]*\)".*/\1/p')"
+  ok "${url} -> handshake OK (sid ${sid:-?})"
+  # Namespace KHÔNG nằm trên URL: gửi packet CONNECT "40/<nsp>," rồi đọc ack.
+  # Chỉ là kiểm tra MỀM (sai tên namespace → WARN, không chặn deploy).
+  if [[ -n "$sid" ]]; then
+    local poll="https://$1/socket.io/?EIO=4&transport=polling&sid=${sid}" ack
+    curl -s -o /dev/null --max-time 12 -X POST \
+      -H 'Content-Type: text/plain;charset=UTF-8' --data "40/${2}," "$poll" 2>/dev/null || true
+    ack="$(curl -s --max-time 12 "$poll" 2>/dev/null | head -c 120 || true)"
+    if printf '%s' "$ack" | grep -q "^40/${2},"; then
+      ok "namespace ${2} -> ${ack}"
+    else
+      warn "namespace ${2} chưa xác nhận (nhận: ${ack:-rỗng}) — xem lại tên namespace trong gateway"
+    fi
   fi
 }
-check_ws "ws.${DOMAIN}" "orders"
-check_ws "chat.${DOMAIN}" "chat"
-check_ws "track.${DOMAIN}" "tracking"
+check_ws "ws.${DOMAIN}" "/orders"
+check_ws "chat.${DOMAIN}" "/chat"
+check_ws "track.${DOMAIN}" "/tracking"
 
 title "5. Backend không lộ port ra ngoài"
 exposed="$(ss -lnt 2>/dev/null | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):(5432|6379|8000|8001|2181|9092|29092|300[0-9]|301[0-5])$' || true)"

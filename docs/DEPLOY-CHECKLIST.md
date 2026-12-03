@@ -60,15 +60,19 @@ Test-NetConnection 20.2.88.231 -Port 443
 - [ ] `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: dán key test thật, hoặc xoá trắng để ẩn thanh toán thẻ
 - [ ] `apps/*/.env.local` **không tồn tại** trên VPS (file này đè `.env.production`);
       repo đã bỏ 3 file này khỏi git nên `git clone` sạch, nhưng nếu **copy cả thư mục** từ máy dev thì vẫn lọt
+- [ ] (cách nhanh nhất, thay được 4 mục trên) chạy ở máy dev:
+      `.\scripts\env-to-vps.ps1 -Target azureuser@<ip> -DryRun` → ưng thì bỏ `-DryRun`
+      — script tự vá `STORAGE_DRIVER`, `CORS_ORIGIN`, `UPLOAD_BASE_URL`, điền
+      MapTiler/Stripe key từ `apps/*/.env.local`, `scp` 5 file, rồi chạy `preflight.sh`
 
 ## Pha 4 — Chạy 4 script (đúng thứ tự, trên VPS)
 
-- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `13 PASS, 0 FAIL`:
+- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `15 PASS, 0 FAIL`:
       `docker run --rm -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" ubuntu:24.04 bash /t/deploy-dryrun.sh`
 
 - [ ] `bash deploy/vps/preflight.sh` → **0 lỗi** (DNS sai thì sửa DNS, đừng bỏ qua)
 - [ ] `bash deploy/vps/deploy.sh` → pull image GHCR → `up -d` → build 4 PWA → `pm2 startOrReload` → cài Caddyfile
-- [ ] `bash deploy/vps/verify.sh` → **0 lỗi**: TLS 8 host, Kong, `manifest.webmanifest`+`sw.js` của 4 app, bắt tay socket.io `/orders` `/chat` `/tracking`, 20 container
+- [ ] `bash deploy/vps/verify.sh` → **0 lỗi**: TLS 8 host, Kong, `manifest.webmanifest`+`sw.js` của 4 app, bắt tay socket.io của 3 WS host (path luôn `/socket.io/`, namespace `/orders` `/chat` `/tracking` đi trong packet), 20 container
 - [ ] `pm2 startup && pm2 save` (tự chạy lại sau reboot)
 - [ ] `systemctl enable --now caddy` (cert tự gia hạn)
 
