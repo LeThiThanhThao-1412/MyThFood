@@ -84,6 +84,43 @@ Script làm 3 việc, chạy lại nhiều lần vẫn an toàn:
 > nhập lại. Mật khẩu `Admin123` in trên trang login admin-portal chỉ là tài
 > khoản seed của máy dev; **đừng** dùng mật khẩu đó cho VPS mở Internet.
 
+## Ví nền tảng (ví "admin") hiện `0₫` sau deploy — **không phải lỗi**
+
+Dashboard admin hiển thị khối **Ví nền tảng** bằng cách gọi
+`GET /api/v1/wallets?ownerId=PLATFORM_DEFAULT&ownerType=PLATFORM`, và endpoint
+này **tự tạo ví nếu chưa có** (`getOrCreateWallet`, số dư `0`). DB mới tinh
+chưa có đơn nào được quyết toán ⇒ ví nền tảng **luôn `0₫`** cho tới khi phí
+chiết khấu sinh bút toán `CREDIT`.
+
+Muốn có tiền ngay để demo (idempotent, an toàn chạy lại):
+
+```bash
+# trên VPS, sau khi verify.sh xanh
+docker cp scripts/seed-admin-wallet.sql mythfood-postgres:/tmp/seed-admin-wallet.sql
+docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet \
+  -v ON_ERROR_STOP=1 -f /tmp/seed-admin-wallet.sql
+#   NOTICE: Nạp bù ví PLATFORM/PLATFORM_DEFAULT: 0.00 → 100000000.00
+```
+
+`scripts/seed-admin-wallet.sql` luôn đưa ví nền tảng về đúng **100.000.000 VND**
+(mỗi lần chạy chỉ cấp bù phần còn thiếu, không cộng dồn) và ghi kèm 1 bút toán
+`CREDIT` (`referenceType=ADMIN_WALLET_SEED`) để bất biến *số dư = tổng sổ cái*
+vẫn đúng. Đổi số tiền: sửa `v_target` trong file. Kiểm chứng:
+
+```bash
+docker cp scripts/verify_money_invariants.sql mythfood-postgres:/tmp/v.sql
+docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -f /tmp/v.sql
+#   7 truy vấn, tất cả phải trả 0 dòng
+```
+
+Trên UI: bấm **🔄 Làm mới** ở khối *Ví nền tảng* (dashboard cũng tự refresh mỗi
+30 giây).
+
+> Đừng nhầm **ví nền tảng** (`ownerType=PLATFORM`, `ownerId=PLATFORM_DEFAULT`)
+> với **ví cá nhân** của tài khoản admin (`ownerType=CONSUMER`,
+> `ownerId=<user id>` — ví dùng khi admin đặt đơn trên app consumer). Hai ví độc
+> lập: nạp ví nền tảng không làm thay đổi ví cá nhân và ngược lại.
+
 ## Cập nhật phiên bản mới
 
 ```bash

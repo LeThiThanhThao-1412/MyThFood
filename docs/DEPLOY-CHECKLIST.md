@@ -83,6 +83,9 @@ Test-NetConnection 20.2.88.231 -Port 443
 - [ ] Mở `https://app.mythfood.tech` → **ổ bi khoá xanh**, không cảnh báo
 - [ ] DevTools → Application → **Manifest OK**, **Service Worker activated**, có nút **Install**
 - [ ] 3 app còn lại: `merchant` / `driver` / `admin` mở được, đăng nhập được
+- [ ] Dashboard admin: khối **Ví nền tảng** gọi `GET /api/v1/wallets?ownerId=PLATFORM_DEFAULT&ownerType=PLATFORM`
+      → **200**; số dư `0₫` trên DB mới là **bình thường** (endpoint tự tạo ví rỗng
+      khi chưa có đơn nào quyết toán) — nạp tiền theo Pha 6
 - [ ] `https://api.mythfood.tech/api/v1/health` (hoặc endpoint Kong có) trả JSON, không lỗi CORS
 - [ ] Đăng nhập xong gọi thử API thật (vd `GET /api/v1/merchants?take=5`, `GET /api/v1/promotions/flash-sales/active`) → **200, không 401**; 401 hàng loạt = 15 biến `JWT_SECRET_*` đang lệch khoá (`preflight.sh` sẽ FAIL, xem `deploy/vps/README.md`)
 - [ ] Đặt 1 đơn thật: consumer → merchant nhận (thông báo realtime) → driver nhận → giao xong
@@ -93,6 +96,10 @@ Test-NetConnection 20.2.88.231 -Port 443
 
 - [ ] `bash deploy/vps/preflight.sh && bash deploy/vps/verify.sh` → xanh cả hai
 - [ ] Seed dữ liệu demo: `bash deploy/vps/create-admin.sh --phone <sđt> --promote-only` cho tài khoản admin (script **chỉ** cấp quyền ADMIN, DB mới không có sẵn tài khoản nào; `scripts/create-accounts.ps1` chỉ dùng cho máy dev)
+- [ ] Nạp tiền cho **ví nền tảng** (khối *Ví nền tảng* ở dashboard admin hiện `0₫` trên DB mới — xem `deploy/vps/README.md`):
+      `docker cp scripts/seed-admin-wallet.sql mythfood-postgres:/tmp/s.sql && docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -v ON_ERROR_STOP=1 -f /tmp/s.sql`
+      → `NOTICE: Nạp bù ví PLATFORM/PLATFORM_DEFAULT: 0.00 → 100000000.00` (idempotent, mặc định 100 triệu; đổi `v_target` trong file);
+      sau đó `scripts/verify_money_invariants.sql` phải trả **0 dòng** cho cả 7 truy vấn
 - [ ] Bật lại `NEXT_PUBLIC_GPS_SIMULATOR=1` ở `driver-app` **nếu** muốn demo GPS không cần di chuyển → `deploy.sh --frontend-only`
 - [ ] Screenshot/ghi hình 1 lượt đặt đơn thành công (dự phòng mạng hội trường)
 - [ ] Biết đường lùi: `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200 <service>` và bảng sự cố ở `DEPLOY-AZURE.md` §8
