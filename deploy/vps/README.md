@@ -160,15 +160,15 @@ hạ tầng, không cần mạng:
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
-# ==> KẾT QUẢ: 29 PASS, 0 FAIL   (exit 0)
+# ==> KẾT QUẢ: 30 PASS, 0 FAIL   (exit 0)
 
-# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 30 PASS)
+# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 31 PASS)
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" -v "$PWD/.deploy-env:/deployenv:ro" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
 ```
 
-29 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
+30 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
 `DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / 15 biến
 `JWT_SECRET_*` lệch khoá (đăng nhập OK nhưng mọi API 401) / thiếu 1 biến
 `JWT_SECRET_*` / cổng 80-443 bị tiến trình lạ chiếm / thiếu quyền đọc tên tiến

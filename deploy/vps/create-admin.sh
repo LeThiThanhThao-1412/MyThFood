@@ -84,8 +84,13 @@ fi
 ok "phone=${PHONE} · name=${FULL_NAME} · email=${EMAIL}"
 
 title "1. Stack phải đang chạy"
-if "${COMPOSE[@]}" ps --status running --quiet 2>/dev/null | grep -q .; then
-  ok "docker compose có container đang chạy"
+# Đừng dùng `... | grep -q .`: grep thoát ngay sau dòng đầu ⇒ docker bị SIGPIPE
+# ⇒ với `set -o pipefail` cả pipeline trả 141 và script tưởng "không có container
+# nào" dù 20 container vẫn đang chạy (đúng lỗi gặp trên VPS). `wc -l` đọc hết pipe.
+running="$("${COMPOSE[@]}" ps --status running --quiet 2>/dev/null | wc -l)"
+running="${running//[^0-9]/}"
+if [[ "${running:-0}" -gt 0 ]]; then
+  ok "docker compose có ${running} container đang chạy"
 else
   bad "không thấy container nào — chạy 'bash deploy/vps/deploy.sh' trước"
   exit 1

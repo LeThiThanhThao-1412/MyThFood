@@ -69,7 +69,7 @@ Test-NetConnection 20.2.88.231 -Port 443
 
 ## Pha 4 — Chạy 4 script (đúng thứ tự, trên VPS)
 
-- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `29 PASS, 0 FAIL`:
+- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `30 PASS, 0 FAIL`:
       `docker run --rm -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" ubuntu:24.04 bash /t/deploy-dryrun.sh`
 
 - [ ] `bash deploy/vps/preflight.sh` → **0 lỗi** (DNS sai thì sửa DNS, đừng bỏ qua)

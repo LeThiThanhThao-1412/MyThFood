@@ -195,6 +195,10 @@ chk "thieu quyen doc ten tien trinh + caddy active -> khong FAIL oan" 0 "nhưng 
     env DRY_SS='LISTEN 0 1024 *:443 *:*' bash deploy/vps/preflight.sh
 
 mk_env
+chk "stack chua chay (0 container) -> FAIL" 1 "không thấy container nào" "" -- \
+    env DRY_N=0 ADMIN_PASSWORD=MatKhauDuManh123 bash deploy/vps/create-admin.sh --phone +84911223344 --promote-only
+
+mk_env
 rm -f .env
 printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/consumer-app/.env.local
 printf 'NEXT_PUBLIC_API_URL=http://localhost:8000\n' > apps/driver-app/.env.production
