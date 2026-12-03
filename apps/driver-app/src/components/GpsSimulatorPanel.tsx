@@ -338,7 +338,7 @@ export default function GpsSimulatorPanel() {
   if (hidden) return null;
 
   return (
-    <div className="fixed bottom-24 right-3 z-[130] flex flex-col items-end gap-2">
+    <div className="fixed right-3 bottom-driver-fab lg:bottom-24 z-[130] flex flex-col items-end gap-2">
       {open && (
         <div className="w-[min(340px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between bg-slate-900 px-3 py-2 text-white">

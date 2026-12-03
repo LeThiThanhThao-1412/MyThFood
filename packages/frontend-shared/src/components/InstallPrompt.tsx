@@ -148,7 +148,7 @@ export default function InstallPrompt({
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-20 lg:bottom-4 z-[120] flex justify-center px-3 no-underline">
+    <div className="fixed inset-x-0 bottom-[calc(5.5rem_+_env(safe-area-inset-bottom))] lg:bottom-4 z-[120] flex justify-center px-3 no-underline">
       <div
         className={`w-full max-w-md rounded-2xl border ${theme.border} bg-white p-3 shadow-2xl`}
       >

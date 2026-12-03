@@ -37,7 +37,7 @@ export default function DriverActiveOrderCard({
   // Vừa giao xong → hiện thẻ xác nhận ngắn (dashboard sẽ reload để gỡ thẻ)
   if (stage === "DELIVERED") {
     return (
-      <div className="fixed z-[95] left-4 right-4 bottom-20 lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 bg-green-600 rounded-2xl shadow-xl p-4 text-white flex items-center gap-3">
+      <div className="fixed z-[95] left-4 right-4 bottom-driver-card lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 bg-green-600 rounded-2xl shadow-xl p-4 text-white flex items-center gap-3">
         <div className="text-2xl">🎉</div>
         <div className="flex-1 min-w-0">
           <p className="font-bold text-sm">Đã giao thành công!</p>
@@ -63,7 +63,7 @@ export default function DriverActiveOrderCard({
         if ((e.key === "Enter" || e.key === " ") && orderId)
           router.push(`/delivery/${orderId}`);
       }}
-      className="fixed z-[95] left-4 right-4 bottom-20 lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 bg-[#1a1a2e] rounded-2xl shadow-xl border border-orange-200/60 p-4 text-white flex items-center gap-3 text-left cursor-pointer"
+      className="fixed z-[95] left-4 right-4 bottom-driver-card lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 bg-[#1a1a2e] rounded-2xl shadow-xl border border-orange-200/60 p-4 text-white flex items-center gap-3 text-left cursor-pointer"
     >
       <div className="w-11 h-11 rounded-xl bg-[#ff6b35]/20 flex items-center justify-center text-xl shrink-0">
         🚚

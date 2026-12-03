@@ -499,7 +499,7 @@ export default function DeliveryPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-[1400px] mx-auto pb-28 overflow-x-clip bg-[#f0f2f5]">
+    <div className="min-h-screen w-full max-w-[1400px] mx-auto pb-driver-cta lg:pb-28 overflow-x-clip bg-[#f0f2f5]">
       <header className="w-full bg-[#1a1a2e] px-3 sm:px-6 py-3 sm:py-4 text-white sticky top-0 z-[60]">
         <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-2">
           <Link href="/dashboard" className="text-white/60 text-lg">
@@ -1061,7 +1061,7 @@ export default function DeliveryPage() {
 
       {/* Nút hành động của bước hiện tại */}
       {stageMeta.actionLabel && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-5xl bg-white border-t border-gray-100 px-3 sm:px-4 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-[70]">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-5xl bg-white border-t border-gray-100 px-3 sm:px-4 pt-3 pb-safe-area shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-[70]">
           {stage === "DELIVERING" && (
             <button
               onClick={() =>

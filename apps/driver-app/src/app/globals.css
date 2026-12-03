@@ -41,3 +41,42 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ─── Bottom Navigation & Safe Area ───────────────────────────────────────────
+   Bottom Nav của tài xế luôn hiển thị dưới 1024px (`lg:hidden`) và cao ~64px,
+   cộng thêm vùng an toàn đáy (thanh home / tai thỏ iPhone). Các lớp dưới đây
+   chừa đúng khoảng trống đó để nút "Nhận đơn / Từ chối" và nút cập nhật trạng
+   thái giao hàng ở cuối trang không bao giờ bị thanh tác vụ che khuất.
+   Khai báo ngoài @layer (sau @tailwind utilities) để luôn thắng pb-* mặc định. */
+@media (max-width: 1023.98px) {
+  /* Padding đáy cho <main> của mọi trang có Bottom Nav. */
+  .pb-driver-nav {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Như trên nhưng có thêm thẻ nổi "Đơn đang giao" (Dashboard) — phải chừa
+     thêm chiều cao thẻ để nút Nhận/Từ chối của thẻ đơn cuối không bị thẻ nổi đè. */
+  .pb-driver-nav-stack {
+    padding-bottom: calc(13rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Trang có thêm thanh nút hành động cố định ở đáy (delivery). */
+  .pb-driver-cta {
+    padding-bottom: calc(10rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Thẻ nổi "Đơn đang giao" — neo ngay phía trên Bottom Nav. */
+  .bottom-driver-card {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Nút nổi GPS demo — neo phía trên thẻ "Đơn đang giao". */
+  .bottom-driver-fab {
+    bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Thanh Bottom Nav: cộng vùng an toàn đáy của thiết bị vào padding gốc 12px. */
+.pb-safe-area {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}

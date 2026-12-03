@@ -76,7 +76,7 @@ export default function DeliveryProofDialog({
   const message = localError || serverError || "";
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[200] px-4 pb-6 sm:pb-0">
+    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[200] px-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] sm:pb-0">
       <div className="bg-white rounded-2xl w-full max-w-md sm:max-w-2xl p-4 sm:p-5 space-y-3 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>

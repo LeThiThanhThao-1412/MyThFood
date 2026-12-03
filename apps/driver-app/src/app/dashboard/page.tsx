@@ -703,7 +703,13 @@ export default function DriverDashboardPage() {
         </header>
 
         {/* ≡≡≡≡≡ MAIN ≡≡≡≡≡ */}
-        <main className="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full min-w-0">
+        {/* pb-driver-nav: chừa chỗ cho Bottom Nav (mobile) để cụm nút
+            "Từ chối / Nhận đơn" của thẻ đơn cuối cùng không bị che. */}
+        <main
+          className={`max-w-[1600px] mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-driver-nav lg:pb-6 w-full min-w-0 ${
+            activeOrder ? "pb-driver-nav-stack" : ""
+          }`}
+        >
           {/* ─── QUICK ACTIONS ─── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-6">
             {[
@@ -1070,7 +1076,7 @@ export default function DriverDashboardPage() {
         />
 
         {/* ≡≡≡≡≡ MOBILE BOTTOM NAV ≡≡≡≡≡ */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white flex justify-around py-2 pb-3 border-t border-gray-100 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-[100]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white flex justify-around pt-2 pb-safe-area border-t border-gray-100 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-[100]">
           <Link
             href="/dashboard"
             className="flex flex-col items-center text-[10px] text-[#ff6b35] no-underline"
