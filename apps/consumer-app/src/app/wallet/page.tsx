@@ -333,13 +333,14 @@ export default function WalletPage() {
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
+          {/* Mobile: input và nút xếp dọc để nút không bị đẩy tràn khung card. */}
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="number"
               value={topupAmount}
               onChange={(e) => setTopupAmount(e.target.value)}
               placeholder={`Số tiền (tối thiểu ${MIN_WITHDRAW.toLocaleString("vi-VN")}₫)`}
-              className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+              className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
             />
             <button
               onClick={async () => {
@@ -364,7 +365,7 @@ export default function WalletPage() {
                   );
                 }
               }}
-              className="bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
+              className="w-full sm:w-auto shrink-0 whitespace-nowrap bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition"
             >
               Nạp qua Stripe
             </button>
@@ -389,13 +390,14 @@ export default function WalletPage() {
         <p className="text-xs text-gray-400 mb-3">
           Tối thiểu {MIN_WITHDRAW.toLocaleString("vi-VN")}₫
         </p>
-        <div className="flex gap-2 mb-2">
+        {/* Mobile: input và nút xếp dọc để nút không bị đẩy tràn khung card. */}
+        <div className="flex flex-col sm:flex-row gap-2.5 mb-2">
           <input
             type="number"
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
             placeholder={`Tối thiểu ${MIN_WITHDRAW.toLocaleString("vi-VN")}₫`}
-            className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
+            className="w-full min-w-0 flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm border outline-none focus:border-[#ff6b35]"
           />
           <button
             onClick={async () => {
@@ -422,7 +424,7 @@ export default function WalletPage() {
                 setWithdrawStatus("❌ " + (err.message || "Lỗi rút tiền"));
               }
             }}
-            className="bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition whitespace-nowrap"
+            className="w-full sm:w-auto shrink-0 whitespace-nowrap bg-[#ff6b35] text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-orange-600 transition"
           >
             Rút tiền
           </button>
@@ -474,7 +476,7 @@ export default function WalletPage() {
                 </p>
               </div>
               <span
-                className={`text-sm font-semibold ml-3 ${
+                className={`shrink-0 text-sm font-semibold ml-3 ${
                   tx.type === "CREDIT" ? "text-green-600" : "text-red-500"
                 }`}
               >

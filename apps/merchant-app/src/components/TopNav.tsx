@@ -32,8 +32,11 @@ export default function TopNav({
   const { newOrderCount } = useMerchantSocket();
 
   return (
-    <header className="sticky top-0 z-50 bg-[#1a1a2e] text-white shadow-md w-full">
-      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+    <header className="sticky top-0 z-50 w-full max-w-full bg-[#1a1a2e] text-white shadow-md">
+      {/* w-full + max-w-full: nền tối phải phủ kín 100% viewport, không lộ dải
+          trắng dọc mép phải. Padding/gap thu gọn dưới sm để hàng icon không bị
+          nhồi sát mép màn hình 360px. */}
+      <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-1.5 sm:gap-3">
         <Link
           href="/dashboard"
           className="text-lg sm:text-xl font-extrabold shrink-0"

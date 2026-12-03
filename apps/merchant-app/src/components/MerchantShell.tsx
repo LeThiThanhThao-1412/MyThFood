@@ -220,11 +220,11 @@ export default function MerchantShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f0f2f5] flex flex-col">
       <TopNav merchantName={info.name} isOpen={info.isOpen} />
 
       <main
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 ${contentClassName}`}
+        className={`flex-1 w-full min-w-0 mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 ${contentClassName}`}
       >
         {/* Cảnh báo tỉ lệ khiếu nại hiển thị trên mọi trang của Merchant Portal. */}
         {activeWarnings.length > 0 && (
