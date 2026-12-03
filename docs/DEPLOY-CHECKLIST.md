@@ -58,9 +58,13 @@ Test-NetConnection 20.2.88.231 -Port 443
 - [ ] **KHÔNG** đặt `NODE_ENV=production` (12 service dùng `synchronize: NODE_ENV==='development'` và không có migration → bảng sẽ không được tạo)
 - [ ] Trong 4 `.env.production`: đã thay `NEXT_PUBLIC_MAPTILER_KEY=thay_bang_key_that` bằng key thật
 - [ ] `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: dán key test thật, hoặc xoá trắng để ẩn thanh toán thẻ
-- [ ] `apps/*/.env.local` **không tồn tại** trên VPS (file này đè `.env.production`)
+- [ ] `apps/*/.env.local` **không tồn tại** trên VPS (file này đè `.env.production`);
+      repo đã bỏ 3 file này khỏi git nên `git clone` sạch, nhưng nếu **copy cả thư mục** từ máy dev thì vẫn lọt
 
 ## Pha 4 — Chạy 4 script (đúng thứ tự, trên VPS)
+
+- [ ] (máy dev, trước khi SSH) test khô bộ script → phải `13 PASS, 0 FAIL`:
+      `docker run --rm -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" ubuntu:24.04 bash /t/deploy-dryrun.sh`
 
 - [ ] `bash deploy/vps/preflight.sh` → **0 lỗi** (DNS sai thì sửa DNS, đừng bỏ qua)
 - [ ] `bash deploy/vps/deploy.sh` → pull image GHCR → `up -d` → build 4 PWA → `pm2 startOrReload` → cài Caddyfile

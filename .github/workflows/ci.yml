@@ -566,13 +566,30 @@ jobs:
         continue-on-error: true
 
   # ============================================================
-  # 6. Quality gate tổng hợp — dùng làm required status check
+  # 6. Deploy scripts — chạy thật deploy/vps/*.sh trong Ubuntu với stub
+  #    (xem scripts/tests/deploy-dryrun.sh: 13 ca, không cần VPS/mạng)
+  # ============================================================
+  deploy-scripts:
+    name: Deploy scripts (dry-run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run deploy/vps dry-run suite
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
+            ubuntu:24.04 bash /t/deploy-dryrun.sh
+
+  # ============================================================
+  # 7. Quality gate tổng hợp — dùng làm required status check
   # ============================================================
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
     if: ${{ !cancelled() }}
-    needs: [lint, frontend, test, build, security]
+    needs: [lint, frontend, test, build, security, deploy-scripts]
     steps:
       - name: Verify all gates passed
         run: |
