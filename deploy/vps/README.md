@@ -4,14 +4,17 @@
 > Xem [`docs/DEPLOY-CHECKLIST.md`](../../docs/DEPLOY-CHECKLIST.md).
 
 Bốn script, chạy **đúng thứ tự**. Mỗi script đều idempotent (chạy lại an toàn)
-và in `[OK]/[FAIL]/[WARN]` để biết phải sửa gì.
+và in `[OK]/[FAIL]/[WARN]` để biết phải sửa gì. Thêm 1 script **tuỳ chọn**
+(`create-admin.sh`) cho việc mà `deploy.sh` **không** làm: tạo tài khoản ADMIN
+đầu tiên trong DB.
 
-| #   | Script                           | Việc nó làm                                                                                                                                                                                                                                | Chạy bằng                       |
-| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| 1   | [`setup.sh`](./setup.sh)         | Docker CE + compose v2, Node 20, pnpm 9, pm2, **Caddy 2**, **swap 4 GB**, `vm.swappiness=10`, TZ `Asia/Ho_Chi_Minh`                                                                                                                        | `sudo bash deploy/vps/setup.sh` |
-| 2   | [`preflight.sh`](./preflight.sh) | **Chặn trước khi deploy**: 8 host DNS có trỏ đúng IP này? `.env` đủ biến? `apps/*/.env.production` có domain HTTPS và **không còn `apps/*/.env.local`** (file này đè `.env.production`)? compose merge hợp lệ và không còn port `0.0.0.0`? | `bash deploy/vps/preflight.sh`  |
-| 3   | [`deploy.sh`](./deploy.sh)       | `docker compose pull` → `up -d --no-build` → (tự đổi tên `apps/*/.env.local` nếu còn) → `pnpm install` → `pnpm build:frontends` → `pm2 startOrReload` → cài `deploy/Caddyfile` + reload                                                    | `bash deploy/vps/deploy.sh`     |
-| 4   | [`verify.sh`](./verify.sh)       | Kiểm chứng: TLS 8 host, Kong, `manifest.webmanifest` + `sw.js` của 4 PWA, bắt tay socket.io của 3 WS, không còn port lộ, đếm container                                                                                                     | `bash deploy/vps/verify.sh`     |
+| #   | Script                                 | Việc nó làm                                                                                                                                                                                                                                | Chạy bằng                                        |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| 1   | [`setup.sh`](./setup.sh)               | Docker CE + compose v2, Node 20, pnpm 9, pm2, **Caddy 2**, **swap 4 GB**, `vm.swappiness=10`, TZ `Asia/Ho_Chi_Minh`                                                                                                                        | `sudo bash deploy/vps/setup.sh`                  |
+| 2   | [`preflight.sh`](./preflight.sh)       | **Chặn trước khi deploy**: 8 host DNS có trỏ đúng IP này? `.env` đủ biến? `apps/*/.env.production` có domain HTTPS và **không còn `apps/*/.env.local`** (file này đè `.env.production`)? compose merge hợp lệ và không còn port `0.0.0.0`? | `bash deploy/vps/preflight.sh`                   |
+| 3   | [`deploy.sh`](./deploy.sh)             | `docker compose pull` → `up -d --no-build` → (tự đổi tên `apps/*/.env.local` nếu còn) → `pnpm install` → `pnpm build:frontends` → `pm2 startOrReload` → cài `deploy/Caddyfile` + reload                                                    | `bash deploy/vps/deploy.sh`                      |
+| 4   | [`verify.sh`](./verify.sh)             | Kiểm chứng: TLS 8 host, Kong, `manifest.webmanifest` + `sw.js` của 4 PWA, bắt tay socket.io của 3 WS, không còn port lộ, đếm container                                                                                                     | `bash deploy/vps/verify.sh`                      |
+| 5   | [`create-admin.sh`](./create-admin.sh) | **Tuỳ chọn, chỉ khi DB mới**: đăng ký 1 tài khoản qua Kong rồi `UPDATE users.roles` thêm `ADMIN` (self-register bị identity-service lọc bỏ ADMIN). Idempotent                                                                              | `bash deploy/vps/create-admin.sh --phone +84...` |
 
 ## Quy trình lần đầu (đầy đủ)
 
@@ -38,6 +41,48 @@ bash deploy/vps/deploy.sh
 bash deploy/vps/verify.sh
 pm2 startup && pm2 save                # tự chạy lại sau reboot
 ```
+
+## Tài khoản ADMIN: `deploy.sh` **không** tạo — phải chạy 1 lần
+
+`docker/init-db/*.sql` chỉ tạo schema (không seed user) và `identity-service`
+**lọc bỏ** `ADMIN` khi self-register (`ALLOWED_SELF_REGISTER_ROLES` trong
+`auth.service.ts`: chỉ `CONSUMER` / `DRIVER` / `MERCHANT_OWNER`). Nghĩa là DB
+mới tinh sẽ **không có ai đăng nhập được** `https://admin.<domain>` dù mọi
+container xanh. `scripts/create-accounts.ps1` là script **dev** (hard-code
+`localhost:3001`, `docker exec mythfood-postgres` trên máy bạn) nên không dùng
+cho VPS được.
+
+```bash
+# trên VPS, sau khi deploy.sh + verify.sh đã xanh
+bash deploy/vps/create-admin.sh --phone +84911223344
+#   → hỏi mật khẩu (không truyền qua shell history), hoặc:
+ADMIN_PASSWORD='MatKhauDuManh123' bash deploy/vps/create-admin.sh --phone +84911223344
+
+# tài khoản đã tồn tại (ví dụ bạn đã tự đăng ký trên app) → chỉ cấp quyền
+bash deploy/vps/create-admin.sh --phone +84911223344 --promote-only
+```
+
+Script làm 3 việc, chạy lại nhiều lần vẫn an toàn:
+
+1. `POST http://127.0.0.1:8000/api/v1/auth/register` (Kong nội bộ, không cần
+   Internet/TLS) với `roles: ["CONSUMER"]`; `409` = đã có → bỏ qua.
+2. `UPDATE users SET roles = ... || 'ADMIN'` trong `mythfood_identity`
+   (`docker compose exec postgres psql`) — **cộng thêm** ADMIN, giữ quyền cũ.
+3. Đăng nhập lại qua API, xác nhận token có `ADMIN` (bước này mới là bằng
+   chứng: role chỉ vào JWT ở lần login).
+
+| Cờ               | Ý nghĩa                                                |
+| ---------------- | ------------------------------------------------------ |
+| `--phone`        | SĐT admin (bắt buộc; `+84911223344` hoặc `0911223344`) |
+| `--password`     | Mật khẩu (≥ 6 ký tự; bỏ trống thì script hỏi, cần TTY) |
+| `--name`         | `full_name` khi tạo mới (mặc định `Admin MyThFood`)    |
+| `--email`        | `email` khi tạo mới (mặc định `admin@<domain>`)        |
+| `--promote-only` | Không đăng ký, chỉ cấp quyền cho tài khoản đã có       |
+| `--api`          | Mặc định `http://127.0.0.1:8000` (Kong trên chính VPS) |
+
+> ⚠ Sau khi cấp quyền, **token cũ không có ADMIN** — phải đăng xuất rồi đăng
+> nhập lại. Mật khẩu `Admin123` in trên trang login admin-portal chỉ là tài
+> khoản seed của máy dev; **đừng** dùng mật khẩu đó cho VPS mở Internet.
 
 ## Cập nhật phiên bản mới
 
@@ -98,7 +143,7 @@ Script in **độ dài** của secret chứ không in giá trị, và tự xoá
 `deploy/vps/*.sh` chỉ chạy được trên Linux + Docker thật, nên lỗi runtime
 (biến chưa đặt, `set -u`, quoting, `--help` in sai dòng…) rất dễ chỉ lộ ra khi
 đã đứng trước hội đồng. [`scripts/tests/deploy-dryrun.sh`](../../scripts/tests/deploy-dryrun.sh)
-chạy **chính 3 script đó** trên Ubuntu thật, với `docker`/`curl`/`getent`/`ss`/
+chạy **chính 4 script đó** trên Ubuntu thật, với `docker`/`curl`/`getent`/`ss`/
 `pm2`/`caddy` được thay bằng stub — kiểm tra exit code + thông điệp, không cần
 hạ tầng, không cần mạng:
 
@@ -106,19 +151,22 @@ hạ tầng, không cần mạng:
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
-# ==> KẾT QUẢ: 15 PASS, 0 FAIL   (exit 0)
+# ==> KẾT QUẢ: 25 PASS, 0 FAIL   (exit 0)
 
-# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 16 PASS)
+# kiểm luôn bộ .env + 4 .env.production vừa sinh từ máy dev (thêm 1 ca -> 26 PASS)
 docker run --rm \
   -v "$PWD:/repo:ro" -v "$PWD/scripts/tests:/t" -v "$PWD/.deploy-env:/deployenv:ro" \
   ubuntu:24.04 bash /t/deploy-dryrun.sh
 ```
 
-15 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
+25 ca gồm: preflight xanh khi clone sạch · bắt được `.env` thiếu /
 `DB_PASSWORD` để trống / `STORAGE_DRIVER=s3` mà thiếu `AWS_*` / `.env.local`
 đè `.env.production` / `.env.production` trỏ `localhost` / DNS sai / DNS trả 2
-IP · `verify.sh` exit 0 và exit 1 · `deploy.sh --help`, tham số lạ, chạy đầy
-đủ, `--backend-only`, `--frontend-only`, tự đổi tên `.env.local` còn sót.
+IP · `verify.sh` exit 0 và exit 1 · `create-admin.sh`: `--help`, thiếu `--phone`,
+SĐT sai, thiếu mật khẩu khi không có TTY, tạo mới → `roles` có `ADMIN`, `409` →
+vẫn cấp quyền, tài khoản không có trong DB → fail, login không thấy `ADMIN` →
+fail, `--promote-only` · `deploy.sh --help`, tham số lạ, chạy đầy đủ,
+`--backend-only`, `--frontend-only`, tự đổi tên `.env.local` còn sót.
 Chạy lại mỗi khi sửa `deploy/vps/*.sh` hoặc `deploy/Caddyfile`.
 
 ## Biến môi trường điều khiển script

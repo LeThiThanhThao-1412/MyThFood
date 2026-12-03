@@ -89,7 +89,7 @@ Test-NetConnection 20.2.88.231 -Port 443
 ## Pha 6 — Trước khi bảo vệ
 
 - [ ] `bash deploy/vps/preflight.sh && bash deploy/vps/verify.sh` → xanh cả hai
-- [ ] Seed dữ liệu demo: `pwsh scripts/create-accounts.ps1` trỏ domain mới (sửa base URL) hoặc dùng tài khoản đã tạo
+- [ ] Seed dữ liệu demo: `bash deploy/vps/create-admin.sh --phone <sđt> --promote-only` cho tài khoản admin (script **chỉ** cấp quyền ADMIN, DB mới không có sẵn tài khoản nào; `scripts/create-accounts.ps1` chỉ dùng cho máy dev)
 - [ ] Bật lại `NEXT_PUBLIC_GPS_SIMULATOR=1` ở `driver-app` **nếu** muốn demo GPS không cần di chuyển → `deploy.sh --frontend-only`
 - [ ] Screenshot/ghi hình 1 lượt đặt đơn thành công (dự phòng mạng hội trường)
 - [ ] Biết đường lùi: `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200 <service>` và bảng sự cố ở `DEPLOY-AZURE.md` §8

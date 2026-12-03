@@ -34,6 +34,7 @@ case "$*" in
   *"config --format json"*) echo '{"services":{"redis":{"ports":[{"host_ip":"127.0.0.1","published":"6379"}]}}}' ;;
   *"config --quiet"*) exit 0 ;;
   *"ps --status running --quiet"*) for i in $(seq 1 "${DRY_N:-20}"); do echo "cid$i"; done ;;
+  *" exec "*"psql"*) printf '%s\n' "${DRY_ROLES-CONSUMER,ADMIN}" ;;
   *) exit 0 ;;
 esac
 EOF
@@ -51,15 +52,36 @@ EOF
 
 cat > "$STUB/curl" <<'EOF'
 #!/bin/bash
+# Stub curl: hiểu -o FILE và -w '%{http_code}' để chạy được cả code_of() (chỉ
+# cần mã HTTP, có -o /dev/null) lẫn các script đọc body (create-admin.sh).
 args=("$@")
-url="${args[-1]}"
+out=/dev/stdout
+fmt=""
+url=""
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
+    -o) out="${args[i+1]}" ;;
+    -w) fmt="${args[i+1]}" ;;
+    http*) [[ -z "$url" ]] && url="${args[i]}" ;;
+  esac
+done
+[[ -n "$url" ]] || url="${args[-1]}"
 case "$url" in
   *ipify*|*ifconfig.me*|*icanhazip*) echo "20.2.88.231"; exit 0 ;;
 esac
-if [[ "$url" == *socket.io* ]]; then
-  printf '0{"sid":"x","upgrades":[],"pingInterval":25000,"pingTimeout":20000}\n%s' "${DRY_CODE:-200}"; exit 0
+code="${DRY_CODE:-200}"
+body=""
+case "$url" in
+  *socket.io*) body='0{"sid":"x","upgrades":[],"pingInterval":25000,"pingTimeout":20000}' ;;
+  *auth/register*) code="${DRY_REG_CODE:-$code}"; body="${DRY_REG_BODY:-${DRY_BODY:-}}" ;;
+  *auth/login*) code="${DRY_LOGIN_CODE:-$code}"; body="${DRY_BODY:-}" ;;
+esac
+[[ "$out" == /dev/stdout ]] || printf '%s' "$body" > "$out"
+if [[ "$fmt" == *http_code* ]]; then
+  if [[ "$out" == /dev/stdout ]]; then printf '%s\n%s' "$body" "$code"; else printf '%s' "$code"; fi
+elif [[ "$out" == /dev/stdout ]]; then
+  printf '%s' "$body"
 fi
-printf '%s' "${DRY_CODE:-200}"
 EOF
 
 printf '#!/bin/bash\nexit 0\n' > "$STUB/ss"
@@ -176,6 +198,36 @@ chk "he thong OK -> exit 0" 0 "Hệ thống đã sẵn sàng demo." "" -- \
     env DRY_CODE=200 DRY_N=20 bash deploy/vps/verify.sh
 chk "he thong chet -> exit 1" 1 "Sửa các mục [FAIL] ở trên." "" -- \
     env DRY_CODE=000 DRY_N=3 bash deploy/vps/verify.sh
+
+echo "== create-admin.sh =="
+chk "--help chi in khoi chu thich" 0 "create-admin.sh --phone" "set -uo pipefail" -- \
+    bash deploy/vps/create-admin.sh --help
+chk "thieu --phone -> exit 2" 2 "thiếu số điện thoại" "" -- \
+    bash deploy/vps/create-admin.sh
+chk "so dien thoai sai -> exit 2" 2 "không hợp lệ" "" -- \
+    bash deploy/vps/create-admin.sh --phone 12ab
+chk "khong TTY + thieu mat khau -> exit 2" 2 "thiếu mật khẩu" "" -- \
+    bash deploy/vps/create-admin.sh --phone +84911223344
+chk "tao admin moi -> exit 0, roles co ADMIN" 0 "roles = CONSUMER,ADMIN" "" -- \
+    env DRY_REG_CODE=201 DRY_ROLES=CONSUMER,ADMIN \
+    DRY_BODY='{"data":{"accessToken":"t","user":{"roles":["CONSUMER","ADMIN"]}}}' \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
+chk "da ton tai (409) -> van cap quyen" 0 "đã tồn tại" "" -- \
+    env DRY_REG_CODE=409 DRY_ROLES=CONSUMER,ADMIN \
+    DRY_BODY='{"data":{"user":{"roles":["CONSUMER","ADMIN"]}}}' \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
+chk "tai khoan khong co trong DB -> exit 1" 1 "chưa có trong DB" "" -- \
+    env DRY_REG_CODE=201 DRY_ROLES= \
+    DRY_BODY='{"data":{"user":{"roles":["ADMIN"]}}}' \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
+chk "login tra ve khong co ADMIN -> exit 1" 1 "chưa thấy ADMIN" "" -- \
+    env DRY_REG_CODE=201 DRY_ROLES=CONSUMER,ADMIN \
+    DRY_BODY='{"data":{"user":{"roles":["CONSUMER"]}}}' \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --password S3cretPassw0rd
+chk "--promote-only bo qua dang ky" 0 "Bỏ qua đăng ký" "" -- \
+    env DRY_ROLES=CONSUMER,ADMIN bash deploy/vps/create-admin.sh --phone +84911223344 --promote-only
+chk "tham so la -> exit 2" 2 "Tham số lạ: --bogus" "" -- \
+    bash deploy/vps/create-admin.sh --phone +84911223344 --bogus
 
 echo "== deploy.sh =="
 chk "--help chi in khoi chu thich" 0 "# MyThFood" "set -euo pipefail" -- \
