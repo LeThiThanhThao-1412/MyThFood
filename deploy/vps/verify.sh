@@ -92,8 +92,9 @@ for app in app merchant driver admin; do
 done
 
 title "4. WebSocket (socket.io handshake qua Caddy)"
-check_ws() { # $1 = host, $2 = namespace (/orders | /chat | /tracking) — chỉ để in + kiểm mềm
+check_ws() { # $1 = host, $2 = namespace KHÔNG có dấu / đầu (orders | chat | tracking)
   local url="https://$1/socket.io/?EIO=4&transport=polling"
+  local nsp="/${2#/}"
   local body code sid
   body="$(curl -s --max-time 12 -w '\n%{http_code}' "$url" 2>/dev/null || true)"
   code="$(printf '%s\n' "$body" | tail -1)"
@@ -103,23 +104,23 @@ check_ws() { # $1 = host, $2 = namespace (/orders | /chat | /tracking) — chỉ
   fi
   sid="$(printf '%s\n' "$body" | head -1 | sed -n 's/^0{"sid":"\([^"]*\)".*/\1/p')"
   ok "${url} -> handshake OK (sid ${sid:-?})"
-  # Namespace KHÔNG nằm trên URL: gửi packet CONNECT "40/<nsp>," rồi đọc ack.
+  # Namespace KHÔNG nằm trên URL: gửi packet CONNECT "40<namespace>," rồi đọc ack.
   # Chỉ là kiểm tra MỀM (sai tên namespace → WARN, không chặn deploy).
   if [[ -n "$sid" ]]; then
     local poll="https://$1/socket.io/?EIO=4&transport=polling&sid=${sid}" ack
     curl -s -o /dev/null --max-time 12 -X POST \
-      -H 'Content-Type: text/plain;charset=UTF-8' --data "40/${2}," "$poll" 2>/dev/null || true
+      -H 'Content-Type: text/plain;charset=UTF-8' --data "40${nsp}," "$poll" 2>/dev/null || true
     ack="$(curl -s --max-time 12 "$poll" 2>/dev/null | head -c 120 || true)"
-    if printf '%s' "$ack" | grep -q "^40/${2},"; then
-      ok "namespace ${2} -> ${ack}"
+    if printf '%s' "$ack" | grep -q "^40${nsp},"; then
+      ok "namespace ${nsp} -> ${ack}"
     else
-      warn "namespace ${2} chưa xác nhận (nhận: ${ack:-rỗng}) — xem lại tên namespace trong gateway"
+      warn "namespace ${nsp} chưa xác nhận (nhận: ${ack:-rỗng}) — xem lại tên namespace trong gateway"
     fi
   fi
 }
-check_ws "ws.${DOMAIN}" "/orders"
-check_ws "chat.${DOMAIN}" "/chat"
-check_ws "track.${DOMAIN}" "/tracking"
+check_ws "ws.${DOMAIN}" "orders"
+check_ws "chat.${DOMAIN}" "chat"
+check_ws "track.${DOMAIN}" "tracking"
 
 title "5. Backend không lộ port ra ngoài"
 exposed="$(ss -lnt 2>/dev/null | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):(5432|6379|8000|8001|2181|9092|29092|300[0-9]|301[0-5])$' || true)"
