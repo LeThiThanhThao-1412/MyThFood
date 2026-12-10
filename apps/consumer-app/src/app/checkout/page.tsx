@@ -1845,59 +1845,6 @@ function CheckoutContent() {
                 <span>🔒</span>
                 <span>Bảo mật bởi Stripe • PCI DSS Level 1</span>
               </div>
-
-              {/* DEBUG INFO */}
-              <div className="mt-2 p-3 bg-gray-100 rounded-xl text-xs text-gray-500 font-mono space-y-0.5">
-                <p>
-                  profileLoading:{" "}
-                  <span
-                    className={
-                      profileLoading
-                        ? "text-red-500 font-bold"
-                        : "text-green-500"
-                    }
-                  >
-                    {String(profileLoading)}
-                  </span>
-                </p>
-                <p>
-                  consumerId:{" "}
-                  <span
-                    className={consumerId ? "text-green-500" : "text-red-500"}
-                  >
-                    {consumerId ? "✅ " + consumerId.slice(0, 8) : "❌ null"}
-                  </span>
-                </p>
-                <p>
-                  merchantId:{" "}
-                  <span
-                    className={merchantId ? "text-green-500" : "text-red-500"}
-                  >
-                    {merchantId ? "✅ " + merchantId.slice(0, 8) : "❌ null"}
-                  </span>
-                </p>
-                <p>
-                  user:{" "}
-                  <span className={user ? "text-green-500" : "text-red-500"}>
-                    {user ? "✅ " + user.fullName : "❌ null"}
-                  </span>
-                </p>
-                <p>
-                  items: {items.length} món | total:{" "}
-                  {total.toLocaleString("vi-VN")}₫
-                </p>
-                <p>
-                  Button:{" "}
-                  {loading || profileLoading ? (
-                    <span className="text-red-500 font-bold">
-                      🔴 DISABLED (loading={String(loading)}, profileLoading=
-                      {String(profileLoading)})
-                    </span>
-                  ) : (
-                    <span className="text-green-500 font-bold">🟢 ENABLED</span>
-                  )}
-                </p>
-              </div>
             </div>
           </div>
         </div>
