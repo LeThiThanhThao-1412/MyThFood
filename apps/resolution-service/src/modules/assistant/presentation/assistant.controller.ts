@@ -84,6 +84,20 @@ export class AssistantController {
   }
 
   /**
+   * Vết từng bước của tầng đa tác nhân ở lượt phân tích gần nhất (Planner →
+   * đọc ảnh → Adjudicator → Critic): model nào, mất bao lâu, bao nhiêu token,
+   * cảnh báo, dấu PII. **Không** chứa prompt/phản hồi thô.
+   */
+  @Get("cases/:id/agent-steps")
+  @Roles("ADMIN")
+  async agentSteps(@Param("id") id: string) {
+    return {
+      statusCode: HttpStatus.OK,
+      data: await this.assistantService.getAgentSteps(id),
+    };
+  }
+
+  /**
    * Badge AI cho NHIỀU vụ việc cùng lúc (lưới vụ việc ở admin-portal).
    *
    * `?caseIds=id1,id2,...` — một request thay vì N request `/analysis`.

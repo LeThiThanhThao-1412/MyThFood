@@ -1589,6 +1589,72 @@ export interface AiVerdictChange {
   couldChangeTo: string;
 }
 
+/** Vai trò tác nhân của tầng đa tác nhân (EvidencePlanner → đọc ảnh → Adjudicator → Critic). */
+export type AiAgentId =
+  | "PLANNER"
+  | "IMAGE_READER"
+  | "PAIR_COMPARATOR"
+  | "ADJUDICATOR"
+  | "CRITIC";
+
+export type AiAgentStepStatus = "OK" | "FAILED" | "SKIPPED" | "BLOCKED";
+
+/** Dấu PII đã áp cho một bước (luôn `enforce` — không lưu giá trị PII). */
+export interface AiAgentPiiStamp {
+  mode: "enforce";
+  redactedFields: number;
+  redactedKinds: string[];
+  pseudonymizedIds: number;
+}
+
+/**
+ * Một bước đã ghi vết của tác nhân.
+ *
+ * Không chứa prompt thô / phản hồi thô / `reasoning_content`: chỉ băm đầu vào
+ * (`inputDigest`), độ dài, tóm tắt đầu ra đã ẩn danh, cảnh báo và dấu PII.
+ */
+export interface AiAgentStep {
+  seq: number;
+  round: number;
+  agentId: AiAgentId;
+  provider: string;
+  model: string;
+  status: AiAgentStepStatus;
+  durationMs: number;
+  promptChars: number;
+  outputChars: number;
+  /** HMAC-SHA256 (12 ký tự hex) của đầu vào đã ẩn danh — KHÔNG phải prompt thô. */
+  inputDigest: string;
+  outputSummary: string;
+  warnings: string[];
+  pii: AiAgentPiiStamp;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  /** ISO — chỉ có khi đọc lại từ DB. */
+  createdAt?: string;
+}
+
+/** Vết đầy đủ của một lượt phân tích đa tác nhân (gắn vào `CaseAiSuggestion`). */
+export interface AiAgentTranscript {
+  runId: string;
+  multiAgent: boolean;
+  startedAt: string;
+  finishedAt: string;
+  rounds: number;
+  steps: AiAgentStep[];
+}
+
+/** Kết quả `GET /assistant/cases/:id/agent-steps` (lượt chạy gần nhất của vụ việc). */
+export interface CaseAiAgentStepsView {
+  caseId: string;
+  runId: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  rounds: number;
+  steps: AiAgentStep[];
+}
+
 export interface CaseAiSuggestion {
   caseId: string;
   caseNumber: string;
@@ -1656,6 +1722,11 @@ export interface CaseAiSuggestion {
     outputTokens: number | null;
     totalTokens: number | null;
   };
+  /**
+   * Vết từng bước của tầng đa tác nhân (chỉ có khi tầng này bật). Dữ liệu đã
+   * ẩn danh 3 lớp; không chứa prompt/phản hồi thô.
+   */
+  agentTranscript?: AiAgentTranscript;
 }
 
 export interface CaseAiContextSource {
@@ -1789,6 +1860,21 @@ export interface AssistantHealth {
   deepOutput?: boolean;
   /** AI có tự phân tích khi có khiếu nại mới hay không. */
   autoAnalyze: boolean;
+  // ---- Tầng đa tác nhân (chỉ có ở resolution-service mới) ----
+  /** Provider của các tác nhân VĂN BẢN (DeepSeek, hoặc lùi về provider vision). */
+  textProvider?: string;
+  textModel?: string;
+  textHasApiKey?: boolean;
+  /** `null` = đường chữ chạy bình thường; `MISSING_DEEPSEEK_API_KEY` = đã lùi về client vision. */
+  textFallbackReason?: string | null;
+  /** Lượt suy luận chính (Adjudicator) dùng client văn bản (`text`) hay client vision (`vision`). */
+  adjudicatorProvider?: "text" | "vision";
+  /** Tầng đa tác nhân có đang chạy không (tắt khi thiếu key hoặc `AI_MULTI_AGENT=false`). */
+  multiAgent?: boolean;
+  /** Số vòng Critic tối đa (`AI_AGENT_ROUNDS`). */
+  agentRounds?: number;
+  /** Có lưu vết bước tác nhân vào bảng `case_ai_agent_steps` không. */
+  agentTrace?: boolean;
 }
 
 export type AiAnalysisSource = "AUTO" | "MANUAL";

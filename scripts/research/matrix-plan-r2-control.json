@@ -1,0 +1,11 @@
+[
+  {
+    "runId": "E1-W2-3rps-ctl-r2",
+    "experiment": "E1",
+    "profile": "W2",
+    "variant": "M2",
+    "targetRate": 3,
+    "repeat": 1,
+    "note": "ĐỐI CHỨNG trôi máy: cùng hồ sơ 3 đơn/giây như Bảng V, chạy sau chiến dịch r2 để so với 283,6–299,1 ms của tháng 11"
+  }
+]

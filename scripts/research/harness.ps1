@@ -61,6 +61,28 @@ param(
     [int]$FaultAtSeconds = 127,
     [int]$FaultDurationSeconds = 180,
 
+    # --- Đồng bộ mốc tiêm lỗi với ĐỒNG HỒ CỦA K6 (bổ sung 02/12/2026, §14.7) --
+    # Job tiêm lỗi chạy SONG SONG với `docker compose run k6`, nhưng k6 còn phải
+    # đăng nhập 100–170 tài khoản trong setup() (đo được 45–50 s) trước khi
+    # scenario baseline bắt đầu. Hẹn giờ tuyệt đối vì thế bật lỗi SỚM hơn pha
+    # baseline 44–80 s ⇒ baseline bị nhiễm (E5-F2-r1: p95 = 59 992 ms, 84 mẫu
+    # lỗi). Với -FaultSyncToBaseline, job chờ tới khi tệp k6.json có điểm
+    # `e5_baseline_latency` đầu tiên (mốc pha baseline THẬT) rồi mới bắt đầu đếm.
+    [switch]$FaultSyncToBaseline,
+
+    # Bật lỗi sớm chừng này giây so với mốc pha fault, để cả pha nằm trong lỗi.
+    [int]$FaultLeadInSeconds = 2,
+
+    # Tắt lỗi sớm chừng này giây so với cuối pha fault: lệnh revert phải chạy
+    # xong TRƯỚC khi k6 kết thúc, nếu không Remove-Job -Force có thể giết job
+    # giữa lúc chờ healthy và làm mất mốc thời gian trong fault.json.
+    [int]$FaultLeadOutSeconds = 10,
+
+    # Chờ tối đa bao lâu để thấy điểm baseline đầu tiên trước khi rơi về hẹn giờ
+    # tuyệt đối. Rơi về đây KHÔNG làm hỏng số liệu: fault-window.js vẫn lọc
+    # đúng cửa sổ thật từ mốc trong fault.json.
+    [int]$FaultSyncTimeoutSeconds = 300,
+
     [string]$Note = ''
 )
 
@@ -107,6 +129,10 @@ if ($Experiment -eq 'E5') {
         @{ BASELINE_SECONDS = 120; FAULT_SECONDS = 180 }
     }
 }
+
+# Thời gian GIỮ lỗi thật (đã trừ đuôi). Phần đuôi bị cắt được fault-window.js
+# loại khỏi cửa sổ phân tích nên không ảnh hưởng số liệu.
+$faultHoldSeconds = [math]::Max(10, $FaultDurationSeconds - $FaultLeadOutSeconds)
 
 $rateEnvName = if ($Experiment -eq 'E5') { 'E5_RATE' } else { "${Profile}_RATE" }
 
@@ -204,6 +230,18 @@ UPDATE wallets
 }
 
 # -----------------------------------------------------------------------------
+# Bước 3.6 — GHI LẠI CỠ CSDL (bổ sung 02/12/2026, xem §14.7)
+# W2/W4 chỉ HUỶ đơn tồn đọng chứ không xoá, nên bảng orders lớn dần qua từng run
+# (đo được 51 471 dòng trước chiến dịch r2). Đe dọa hiệu lực cần số thật của
+# từng run thay vì phỏng đoán, nên ghi vào meta.json.
+# -----------------------------------------------------------------------------
+$dbRowCounts = [ordered]@{ orders = $null; consumers = $null; merchants = $null }
+$dbRowCounts.orders = (docker exec mythfood-postgres psql -U mythfood -d mythfood_order -tAc 'SELECT count(*) FROM orders' 2>&1 | Out-String).Trim()
+$dbRowCounts.consumers = (docker exec mythfood-postgres psql -U mythfood -d mythfood_consumer -tAc 'SELECT count(*) FROM consumers' 2>&1 | Out-String).Trim()
+$dbRowCounts.merchants = (docker exec mythfood-postgres psql -U mythfood -d mythfood_merchant -tAc 'SELECT count(*) FROM merchants' 2>&1 | Out-String).Trim()
+Write-Host ("   cỡ CSDL: đơn {0} | khách {1} | quán {2}" -f $dbRowCounts.orders, $dbRowCounts.consumers, $dbRowCounts.merchants) -ForegroundColor DarkGray
+
+# -----------------------------------------------------------------------------
 # Bước 4 — bộ thu tài nguyên (§5.2, phương án B: docker stats 5 s/lần)
 # -----------------------------------------------------------------------------
 $resPath = Join-Path $runDir 'res.csv'
@@ -256,28 +294,106 @@ $k6Watch = [System.Diagnostics.Stopwatch]::StartNew()
 Write-Host ("   k6: {0} (log: logs\{1}\k6.txt)" -f $k6Script, $RunId) -ForegroundColor DarkGray
 
 # --- E5: hẹn giờ tiêm lỗi, chạy song song với k6 -----------------------------
+# Hai chế độ:
+#   * mặc định: hẹn giờ tuyệt đối kể từ lúc job bắt đầu (hành vi cũ — ĐÃ BIẾT
+#     là lệch pha, xem §14.7; chỉ dùng để tái hiện khuyết tật).
+#   * -FaultSyncToBaseline: chờ điểm `e5_baseline_latency` đầu tiên trong
+#     k6.json rồi mới tính mốc, nên lỗi bật đúng baseline+(at-offset) giây.
 $faultJob = $null
 if ($FaultApply) {
     $faultJob = Start-Job -ScriptBlock {
-        param($apply, $revert, $targetDir, $atSeconds, $durationSeconds)
-        Start-Sleep -Seconds $atSeconds
-        $appliedAt = (Get-Date).ToUniversalTime().ToString('o')
-        & $apply -RunDir $targetDir -Phase 'apply'
-        $applyExit = $LASTEXITCODE
-        Start-Sleep -Seconds $durationSeconds
-        $revertedAt = (Get-Date).ToUniversalTime().ToString('o')
-        if ($revert) { & $revert -RunDir $targetDir -Phase 'revert' }
-        [ordered]@{
-            appliedAt       = $appliedAt
-            revertedAt      = $revertedAt
+        param($apply, $revert, $targetDir, $atSeconds, $holdSeconds, $offsetSeconds,
+              $sync, $syncTimeout, $baselineSeconds)
+        $faultPath = Join-Path $targetDir 'fault.json'
+        $k6Path = Join-Path $targetDir 'k6.json'
+        # UTF-8 KHÔNG BOM: aggregate-matrix.js dùng JSON.parse và chết vì BOM.
+        function Write-Fault($doc) {
+            [System.IO.File]::WriteAllText($faultPath, (($doc | ConvertTo-Json -Depth 5) + "`n"),
+                (New-Object System.Text.UTF8Encoding($false)))
+        }
+
+        $syncInfo = [ordered]@{
+            enabled        = [bool]$sync
+            firstPointAt   = $null
+            waitedSeconds  = $null
+            timeoutSeconds = $syncTimeout
+            fallback       = $null
+        }
+        $waitSeconds = $atSeconds
+        if ($sync) {
+            $poll = [System.Diagnostics.Stopwatch]::StartNew()
+            $firstPointAt = $null
+            while ($poll.Elapsed.TotalSeconds -lt $syncTimeout) {
+                try {
+                    if ((Test-Path -LiteralPath $k6Path) -and
+                        (Select-String -LiteralPath $k6Path -SimpleMatch -Quiet -Pattern '"e5_baseline_latency"')) {
+                        $firstPointAt = (Get-Date).ToUniversalTime()
+                        break
+                    }
+                } catch {
+                    # Tệp đang bị container ghi (Windows chia sẻ tệp) — thử lại.
+                }
+                Start-Sleep -Milliseconds 250
+            }
+            $poll.Stop()
+            if ($firstPointAt) {
+                $syncInfo.firstPointAt = $firstPointAt.ToString('o')
+                $syncInfo.waitedSeconds = [math]::Round($poll.Elapsed.TotalSeconds, 2)
+                # Mốc pha baseline = timestamp THẬT của điểm đầu tiên trong tệp,
+                # không phải lúc job nhìn thấy nó: k6 đệm đầu ra nên điểm có thể
+                # đã xảy ra vài giây trước khi dòng xuất hiện trên đĩa.
+                $subject = $null
+                try {
+                    $hit = Select-String -LiteralPath $k6Path -SimpleMatch -Pattern '"e5_baseline_latency"' |
+                        Select-Object -First 1
+                    if ($hit) { $subject = [datetime]::Parse((($hit.Line | ConvertFrom-Json).data.time)).ToUniversalTime() }
+                } catch {
+                    $subject = $null
+                }
+                if (-not $subject) { $subject = $firstPointAt }
+                $syncInfo.firstPointAt = $subject.ToString('o')
+                $sinceFirstPoint = ((Get-Date).ToUniversalTime() - $subject).TotalSeconds
+                $waitSeconds = $atSeconds - $offsetSeconds - $sinceFirstPoint
+            } else {
+                $syncInfo.fallback = 'timeout'
+                $waitSeconds = $atSeconds
+            }
+        }
+
+        $doc = [ordered]@{
+            appliedAt       = $null
+            revertedAt      = $null
             applyScript     = $apply
             revertScript    = $revert
-            applyExitCode   = $applyExit
+            applyExitCode   = $null
             atSeconds       = $atSeconds
-            durationSeconds = $durationSeconds
-        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $targetDir 'fault.json') -Encoding UTF8
-    } -ArgumentList $FaultApply, $FaultRevert, $runDir, $FaultAtSeconds, $FaultDurationSeconds
-    Write-Host ("   tiêm lỗi: bật ở giây {0}, giữ {1} s ({2})" -f $FaultAtSeconds, $FaultDurationSeconds, (Split-Path -Leaf $FaultApply)) -ForegroundColor DarkGray
+            holdSeconds     = $holdSeconds
+            offsetSeconds   = $offsetSeconds
+            baselineSeconds = $baselineSeconds
+            sync            = $syncInfo
+        }
+        if ($waitSeconds -gt 0) {
+            Start-Sleep -Milliseconds ([int][math]::Round($waitSeconds * 1000))
+        }
+        $doc.appliedAt = (Get-Date).ToUniversalTime().ToString('o')
+        & $apply -RunDir $targetDir -Phase 'apply'
+        $doc.applyExitCode = $LASTEXITCODE
+        # Ghi NGAY sau khi bật: nếu job bị dừng giữa chừng (Ctrl+C, Remove-Job),
+        # mốc bật lỗi vẫn còn để fault-window.js lọc đúng cửa sổ.
+        Write-Fault $doc
+        Start-Sleep -Seconds $holdSeconds
+        $doc.revertedAt = (Get-Date).ToUniversalTime().ToString('o')
+        if ($revert) { & $revert -RunDir $targetDir -Phase 'revert' }
+        Write-Fault $doc
+    } -ArgumentList $FaultApply, $FaultRevert, $runDir, $FaultAtSeconds, $faultHoldSeconds,
+                   $FaultLeadInSeconds, [bool]$FaultSyncToBaseline, $FaultSyncTimeoutSeconds,
+                   $stages.BASELINE_SECONDS
+    if ($FaultSyncToBaseline) {
+        Write-Host ("   tiêm lỗi: ĐỒNG BỘ đồng hồ k6 — bật ở baseline+{0} s, giữ {1} s ({2})" -f
+            ($FaultAtSeconds - $FaultLeadInSeconds), $faultHoldSeconds, (Split-Path -Leaf $FaultApply)) -ForegroundColor DarkGray
+    } else {
+        Write-Host ("   tiêm lỗi: bật ở giây {0}, giữ {1} s ({2})" -f $FaultAtSeconds, $faultHoldSeconds, (Split-Path -Leaf $FaultApply)) -ForegroundColor DarkGray
+    }
 }
 
 docker compose @k6Args *> $k6Txt
@@ -289,15 +405,23 @@ if ($sampler) { Stop-Job $sampler; Remove-Job $sampler -Force }
 # Đợi job tiêm lỗi hoàn tất (nếu có) để fault.json kịp được ghi.
 $faultAppliedAt = $null
 $faultRevertedAt = $null
+$faultSyncInfo = $null
 if ($faultJob) {
-    $null = Wait-Job $faultJob -Timeout ([math]::Max(120, $FaultAtSeconds + $FaultDurationSeconds))
+    # Timeout phải chừa chỗ cho bước chờ healthy của lệnh revert (tối đa 90 s);
+    # nếu Remove-Job -Force giết job giữa lúc đó thì fault.json có thể thiếu mốc.
+    $null = Wait-Job $faultJob -Timeout ([math]::Max(300, $FaultAtSeconds + $faultHoldSeconds + 180))
     Remove-Job $faultJob -Force -ErrorAction SilentlyContinue
     $faultPath = Join-Path $runDir 'fault.json'
     if (Test-Path $faultPath) {
         $faultInfo = Get-Content -LiteralPath $faultPath -Raw | ConvertFrom-Json
         $faultAppliedAt = $faultInfo.appliedAt
         $faultRevertedAt = $faultInfo.revertedAt
+        if ($faultInfo.PSObject.Properties.Name -contains 'sync') { $faultSyncInfo = $faultInfo.sync }
         Write-Host ("   lỗi đã bật {0} và tắt {1}" -f $faultAppliedAt, $faultRevertedAt) -ForegroundColor DarkGray
+        if ($faultSyncInfo) {
+            Write-Host ("   đồng bộ: chờ {0} s để thấy điểm baseline đầu tiên, fallback={1}" -f
+                $faultSyncInfo.waitedSeconds, $faultSyncInfo.fallback) -ForegroundColor DarkGray
+        }
     } else {
         Write-Host '   KHÔNG thấy fault.json — kiểm tra job tiêm lỗi' -ForegroundColor Yellow
     }
@@ -366,6 +490,12 @@ $meta = [ordered]@{
     faultApplyScript         = if ($FaultApply) { Split-Path -Leaf $FaultApply } else { $null }
     faultAppliedAt           = $faultAppliedAt
     faultRevertedAt          = $faultRevertedAt
+    faultSyncEnabled         = [bool]$FaultSyncToBaseline
+    faultSyncFirstPointAt    = if ($faultSyncInfo) { $faultSyncInfo.firstPointAt } else { $null }
+    faultSyncFallback        = if ($faultSyncInfo) { $faultSyncInfo.fallback } else { $null }
+    faultHoldSeconds         = $faultHoldSeconds
+    faultLeadInSeconds       = $FaultLeadInSeconds
+    faultLeadOutSeconds      = $FaultLeadOutSeconds
     targetRateRps            = $targetRateRps
     quickMode                = [bool]$Quick
     servicesHealthy          = if ($ready) { $ready.HealthyCount } else { $null }
@@ -375,6 +505,7 @@ $meta = [ordered]@{
     ordersReset              = $ordersReset
     walletsReset             = $walletsReset
     ordersResetDisabled      = [bool]$NoReset
+    dbRowCounts              = $dbRowCounts
     orderServiceReadySeconds = $orderReadySeconds
     k6ExitCode               = $k6Exit
     k6WallSeconds            = [math]::Round($k6Watch.Elapsed.TotalSeconds, 1)

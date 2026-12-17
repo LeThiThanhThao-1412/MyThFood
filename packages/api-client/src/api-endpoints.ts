@@ -96,6 +96,7 @@ import type {
   GetOrCreateConversationRequest,
   SendMessageRequest,
   AssistantHealth,
+  CaseAiAgentStepsView,
   CaseAiAnalysisRecord,
   CaseAiAutoStatus,
   CaseAiContext,
@@ -2520,6 +2521,17 @@ export const resolutionApi = {
       /** Chẩn đoán lần tự phân tích gần nhất (chỉ có ở resolution-service mới). */
       auto?: CaseAiAutoStatus;
     }>(PORTS.RESOLUTION, `/assistant/cases/${caseId}/analysis`),
+
+  /**
+   * Vết từng bước tác nhân của lượt phân tích gần nhất (đã ẩn danh; không có
+   * prompt/phản hồi thô). Backend ưu tiên bảng `case_ai_agent_steps`, chưa có
+   * thì lùi về `agentTranscript` trong payload bản phân tích.
+   */
+  getCaseAiAgentSteps: (caseId: string) =>
+    httpClient.get<{ statusCode: number; data: CaseAiAgentStepsView }>(
+      PORTS.RESOLUTION,
+      `/assistant/cases/${caseId}/agent-steps`,
+    ),
 
   /** Badge AI cho nhiều vụ việc cùng lúc (lưới vụ việc) — 1 request thay vì N. */
   listCaseAiSummaries: (caseIds: string[]) =>

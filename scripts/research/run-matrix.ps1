@@ -136,6 +136,15 @@ try {
             $params['FaultApply'] = $faultScript
             $params['FaultRevert'] = $faultScript
         }
+        # "faultSync": true → bật lỗi theo ĐỒNG HỒ K6 thay vì hẹn giờ tuyệt đối
+        # (bổ sung 02/12/2026, §14.7). Mọi run lấy số từ chiến dịch r2 trở đi
+        # phải bật cờ này.
+        if (($spec.PSObject.Properties.Name -contains 'faultSync') -and $spec.faultSync) {
+            $params['FaultSyncToBaseline'] = $true
+        }
+        if (($spec.PSObject.Properties.Name -contains 'faultHoldSeconds') -and $spec.faultHoldSeconds -gt 0) {
+            $params['FaultDurationSeconds'] = [int]$spec.faultHoldSeconds
+        }
 
         try {
             & $harness @params *>&1 | Tee-Object -FilePath $runLog | Out-Null

@@ -8,6 +8,7 @@ import {
 } from "../../case/domain/case.enums";
 import type { ImageMatchSummary } from "./image-match";
 import type { InventoryCoverage } from "./item-inventory";
+import type { AiAgentTranscript } from "./agent.types";
 
 // ============================================================================
 // Nguồn dữ liệu (data sources) — xem docs/RESOLUTION_SERVICE_DESIGN.md
@@ -852,6 +853,14 @@ export interface CaseAiSuggestion {
     outputTokens: number | null;
     totalTokens: number | null;
   };
+  /**
+   * Vết đa tác nhân của lượt phân tích (Planner → đọc ảnh → Adjudicator → Critic).
+   *
+   * Chỉ chứa digest/tóm tắt đã ẩn danh — **không** prompt thô, không phản hồi
+   * thô, không `reasoning_content`. Vắng mặt khi lượt phân tích chạy một tác
+   * nhân (không có DeepSeek ⇒ `AI_MULTI_AGENT` tự tắt).
+   */
+  agentTranscript?: AiAgentTranscript | null;
 }
 
 export interface AssistantHealth {
@@ -879,6 +888,29 @@ export interface AssistantHealth {
   deepOutput: boolean;
   /** Có tự phân tích khi vụ việc vừa được tạo hay không (`AI_AUTO_ANALYZE`). */
   autoAnalyze: boolean;
+  /**
+   * Provider phục vụ các tác nhân **văn bản** (Planner / Adjudicator / Critic):
+   * `deepseek` (mặc định) hoặc provider vision khi thiếu `DEEPSEEK_API_KEY`.
+   */
+  textProvider?: string;
+  /** Model chữ đang dùng (`DEEPSEEK_MODEL` khi provider là DeepSeek). */
+  textModel?: string;
+  /** Có `DEEPSEEK_API_KEY` không (chưa có ⇒ đường chữ lùi về GLM/Gemini). */
+  textHasApiKey?: boolean;
+  /** Lý do KHÔNG dùng DeepSeek cho đường chữ (`null` = đang dùng DeepSeek). */
+  textFallbackReason?:
+    | "MISSING_DEEPSEEK_API_KEY"
+    | "TEXT_PROVIDER_GLM"
+    | "UNSUPPORTED_PROVIDER"
+    | null;
+  /** Provider của lượt suy luận chính: `text` (DeepSeek) hay `vision` (GLM/Gemini). */
+  adjudicatorProvider?: "text" | "vision";
+  /** Có đang chạy tầng đa tác nhân không (DeepSeek sẵn sàng + `AI_MULTI_AGENT`). */
+  multiAgent?: boolean;
+  /** Số vòng phản biện tối đa của Critic (`AI_AGENT_ROUNDS`, 1..3). */
+  agentRounds?: number;
+  /** Có lưu vết từng bước tác nhân vào `case_ai_agent_steps` không (`AI_AGENT_TRACE`). */
+  agentTrace?: boolean;
 }
 
 /** Phân tích do hệ thống tự chạy khi có khiếu nại mới, hay do admin bấm tay. */

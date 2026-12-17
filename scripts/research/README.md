@@ -182,3 +182,32 @@ trong `meta.json` (`serviceClientMode`, `k6ExitCode`, …).
 - Cả hai nhánh đều đi qua lớp ghi log hop, nên chi phí đo lường là như nhau.
 - Handler in-process vẫn truy vấn Postgres qua mạng — nên "sàn" 1,7–1,9 ms là
   chi phí thật, không phải 0.
+
+## Chiến dịch đo lại r2 (02/12/2026) — bộ công cụ mới
+
+Ba khuyết tật của khung đo cũ (lệch pha đồng hồ tiêm lỗi, khôi phục dịch vụ quá
+sớm, thiếu ảnh chụp mã) được mô tả đầy đủ trong
+`docs/RESEARCH/03_EXPERIMENT_PROTOCOL.md` §14.7. Bộ công cụ tương ứng:
+
+| Tệp | Việc nó làm | Ghi chú |
+| --- | --- | --- |
+| `write-freeze.ps1` | `FREEZE-<Label>.json`: commit + tệp bẩn + tag/ID image từng container + SHA-256 của mọi `k6/*.js`, `scripts/research/**` + cỡ CSDL | **Chạy TRƯỚC chiến dịch.** Không có tệp này thì không chứng minh được run nào chạy mã nào |
+| `fault-window.js` | Tính lại 5 cửa sổ của E5 **theo thời điểm bắt đầu request** → `logs/<RunId>/fault-window.json` | `--all` cho mọi run E5. Không sửa `summary.json` cũ (vết kiểm toán) |
+| `fault-summary.js` | Trung vị [min–max] theo từng kịch bản × giao thức → `logs/fault-summary.json` | Thay cho `report-matrix.js` ở phần E5: script cũ gộp F1–F4 vào **một ô** `E5\|W2\|M2` nên không thể có n>1 cho từng kịch bản |
+| `w4-breakpoint.js` | Điểm gãy co giãn; thêm cột **phục vụ/bỏ** theo cửa sổ 5 s; `--achieved` đổi trục sang thông lượng thật | `--write` ghi `logs/w4-breakpoint-{nominal,delivered}-<RunId>.json` — **không** ghi đè `w4-breakpoint-E1-W4-r1.json` của bản thảo cũ |
+| `w4-breakpoint-summary.js` | Trung vị [min–max] điểm gãy qua nhiều lần lặp | Reviewer B yêu cầu n≥3 cho mọi con số |
+| `matrix-plan-r2.json` | 5 × `E5-F2-sync-r1..r5` + 3 × `E1-W4-r2..r4` | Chạy: `.\scripts\research\run-matrix.ps1 -PlanFile ...\matrix-plan-r2.json` (resumable, bỏ qua run đã có `meta.json`) |
+| `matrix-plan-r2-control.json` | `E1-W2-3rps-ctl-r2` — đối chứng trôi máy so với p50 283,6–299,1 ms của tháng 11 | Chạy sau chiến dịch; **không** đưa vào bảng V (tên có `-ctl-`) |
+
+Cơ chế đồng bộ của harness: `-FaultSyncToBaseline` đọc `logs/<RunId>/k6.json`, lấy
+timestamp của điểm `e5_baseline_latency` **đầu tiên** (mốc pha baseline thật, sau
+~45–50 s `setup()` đăng nhập) rồi mới hẹn giờ, nên lỗi bật đúng
+`baseline + (FaultAtSeconds − FaultLeadInSeconds)` và tắt trước khi pha fault kết
+thúc `FaultLeadOutSeconds` giây. Kiểm chứng bằng `fault.json`:
+
+```powershell
+# phải xấp xỉ 120 + 5 = 125 s sau mốc baseline, và holdSeconds = 170
+$f = Get-Content logs\E5-F2-sync-r1\fault.json -Raw | ConvertFrom-Json
+[datetime]::Parse($f.appliedAt) - [datetime]::Parse($f.sync.firstPointAt)
+```
+

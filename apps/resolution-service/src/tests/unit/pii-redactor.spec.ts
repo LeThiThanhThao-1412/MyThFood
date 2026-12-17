@@ -126,4 +126,39 @@ describe("PII redactor", () => {
     expect(out.id).toBe("550e8400-e29b-41d4-a716-446655440000");
     expect(out.code).toBe("SALE2026");
   });
+
+  it("không cắt nhầm UUID trong runId/inputDigest của vết tác nhân", () => {
+    const ctx = createPiiContext("enforce", "test-secret");
+    // UUID này chứa đoạn số `00-8729-5513` từng bị regex SĐT cắt nhầm.
+    const runId = "b0e22c4a-378f-4b00-8729-5513b1ef578f";
+    const out: any = redactPayload(
+      { runId, inputDigest: "0A1B2C3D4E5F", steps: [{ runId }] },
+      ctx,
+    );
+    expect(out.runId).toBe(runId);
+    expect(out.steps[0].runId).toBe(runId);
+    expect(out.inputDigest).toBe("0A1B2C3D4E5F");
+    // Không được tính là PII ⇒ không có gì bị ẩn.
+    expect(ctx.fields).toBe(0);
+  });
+
+  it("không cắt nhầm UUID/hex nằm trong VĂN BẢN TỰ DO (không chỉ key đã khai báo)", () => {
+    const ctx = createPiiContext("enforce", "test-secret");
+    const runId = "b0e22c4a-378f-4b00-8729-5513b1ef578f";
+    const allDigits = "00000000-0000-4000-8000-000000000000";
+    const digest = "0A1B2C3D4E5F";
+    const text = redactText(
+      `Vết ${runId} · mã ${allDigits} · digest ${digest} · gọi 0901234567`,
+      ctx,
+    );
+
+    expect(text).toContain(runId);
+    expect(text).toContain(allDigits);
+    expect(text).toContain(digest);
+    // SĐT thật trong cùng đoạn vẫn bị ẩn, và không bị gộp nhầm vào token kỹ thuật.
+    expect(text).toContain("[SĐT_ẨN]");
+    expect(text).not.toContain("0901234567");
+    expect(ctx.kinds.has("phone")).toBe(true);
+    expect(ctx.fields).toBe(1);
+  });
 });

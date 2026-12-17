@@ -56,11 +56,23 @@ foreach ($db in $allDbs) {
 Write-Host "  ok  $($allDbs.Count)/$($allDbs.Count) CSDL (giao thức liệt kê 13; identity kiểm thêm cho đăng nhập)" -ForegroundColor DarkGray
 
 Write-Host '[Cổng 3] nghiệp vụ: GET /api/v1/orders phải trả 401...' -ForegroundColor Cyan
-try {
-    $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 'http://localhost:3004/api/v1/orders'
-    $code = [int]$response.StatusCode
-} catch {
-    $code = [int]$_.Exception.Response.StatusCode
+# Mã 0 = KHÔNG KẾT NỐI ĐƯỢC (không phải sai nghiệp vụ). Trên Windows, Docker
+# Desktop dựng lại cầu nối cổng vài giây sau khi container được TẠO LẠI, trong
+# khi healthcheck bên trong container đã xanh ⇒ cổng 1 qua nhưng localhost chưa
+# nhận. Đo được 02/12/2026: 5 run liên tiếp bị giết ở cổng này vì lý do đó.
+# Vì vậy chỉ thử lại khi mã = 0; một mã 4xx/5xx thật thì vẫn dừng ngay.
+$code = 0
+$gate3Attempts = 15
+for ($i = 1; $i -le $gate3Attempts; $i++) {
+    try {
+        $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 'http://localhost:3004/api/v1/orders'
+        $code = [int]$response.StatusCode
+    } catch {
+        try { $code = [int]$_.Exception.Response.StatusCode } catch { $code = 0 }
+    }
+    if ($code -ne 0) { break }
+    if ($i -eq 1) { Write-Host '  cổng 3004 chưa nhận kết nối — thử lại (cầu nối cổng đang dựng)' -ForegroundColor DarkGray }
+    Start-Sleep -Seconds 2
 }
 if ($code -ne 401) { throw "Kỳ vọng 401 ở GET /api/v1/orders, nhận $code (guard/route chưa nạp)." }
 Write-Host '  ok  401' -ForegroundColor DarkGray

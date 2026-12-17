@@ -660,6 +660,27 @@ services:
       # Vẫn giữ để đổi lại Google bằng AI_PROVIDER=gemini
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      # ---- Tầng đa tác nhân (EvidencePlanner → Adjudicator → Critic) ----
+      # Provider CHỮ riêng (DeepSeek) để không đụng model vision. Thiếu
+      # DEEPSEEK_API_KEY ⇒ tự lùi về AI_PROVIDER (GLM/Gemini), multiAgent=false
+      # và log warn MỘT lần. Nhớ `docker compose up -d --force-recreate
+      # resolution-service` sau khi sửa biến (restart dùng lại env cũ).
+      AI_TEXT_PROVIDER: ${AI_TEXT_PROVIDER:-deepseek}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_FALLBACK_MODELS: ${DEEPSEEK_FALLBACK_MODELS:-deepseek-v4-pro}
+      DEEPSEEK_API_BASE: ${DEEPSEEK_API_BASE:-https://api.deepseek.com}
+      DEEPSEEK_TIMEOUT_MS: ${DEEPSEEK_TIMEOUT_MS:-90000}
+      DEEPSEEK_MAX_ATTEMPTS: ${DEEPSEEK_MAX_ATTEMPTS:-2}
+      DEEPSEEK_RETRY_BASE_MS: ${DEEPSEEK_RETRY_BASE_MS:-1200}
+      # disabled = trả JSON ngay (mặc định của client); enabled = suy luận dài;
+      # auto = bỏ hẳn tham số `thinking` (server tự quyết — rủi ro cắt JSON).
+      DEEPSEEK_THINKING: ${DEEPSEEK_THINKING:-disabled}
+      # Lượt suy luận chính: text (DeepSeek) hay vision (GLM/Gemini)
+      AI_ADJUDICATOR_PROVIDER: ${AI_ADJUDICATOR_PROVIDER:-text}
+      AI_MULTI_AGENT: ${AI_MULTI_AGENT:-true}
+      AI_AGENT_ROUNDS: ${AI_AGENT_ROUNDS:-2}
+      AI_AGENT_TRACE: ${AI_AGENT_TRACE:-true}
     depends_on:
       postgres:
         condition: service_healthy

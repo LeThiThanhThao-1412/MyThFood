@@ -217,7 +217,7 @@ else {
 }
 
 # --- 1c. AI: không có key LLM thì tắt hẳn ----------------------------------
-$llmKey = (Get-EnvValue -Text $raw -Key 'GLM_API_KEY') + (Get-EnvValue -Text $raw -Key 'GEMINI_API_KEY')
+$llmKey = (Get-EnvValue -Text $raw -Key 'GLM_API_KEY') + (Get-EnvValue -Text $raw -Key 'GEMINI_API_KEY') + (Get-EnvValue -Text $raw -Key 'DEEPSEEK_API_KEY')
 if ((Get-EnvValue -Text $raw -Key 'AI_ASSISTANT_ENABLED') -eq 'true' -and -not $llmKey) {
     $raw = Set-EnvValue -Text $raw -Key 'AI_ASSISTANT_ENABLED' -Value 'false' -Changed $changed
     Say '  không có GLM_API_KEY/GEMINI_API_KEY -> AI_ASSISTANT_ENABLED=false' Yellow

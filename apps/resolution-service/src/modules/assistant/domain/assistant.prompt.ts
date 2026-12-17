@@ -1048,10 +1048,25 @@ const fmtMoney = (value: number | null | undefined): string =>
 /** Nguồn đã có thẻ riêng phía trên — không dump JSON lần nữa. */
 const STRUCTURED_SOURCE_IDS = new Set(["D15", "D16", "D17", "D18", "D19"]);
 
+/**
+ * Trọng tâm điều tra do tầng đa tác nhân chuyển cho Adjudicator.
+ *
+ * `points` = điểm cần soi từ EvidencePlanner (vòng 1) hoặc vấn đề Critic nêu
+ * (vòng 2). `note` = lưu ý độ tin cậy của Critic. Chỉ là **gợi ý** — dữ liệu
+ * trong `<VU_VIEC>` mới là căn cứ, nên prompt ghi rõ điều đó.
+ */
+export interface AdjudicatorFocus {
+  points: string[];
+  note?: string | null;
+  /** 1 = vòng đầu (Planner), 2+ = vòng sửa theo Critic. */
+  round?: number;
+}
+
 export function buildUserPrompt(
   context: CaseContextSnapshot,
   imageFindings?: AiImageFindings | null,
   unreadableImages = 0,
+  focus?: AdjudicatorFocus | null,
 ): string {
   const lines: string[] = [];
 
@@ -1368,7 +1383,196 @@ export function buildUserPrompt(
     "Lời giải trình của bên bị khiếu nại (respondentResponse trong VU_VIEC): nếu có, phải phân tích và đối chiếu với ảnh + dữ liệu hệ thống; nếu trống, nêu vào evidenceGaps.",
   );
 
+  // Trọng tâm điều tra từ tầng đa tác nhân (Planner vòng 1 / Critic vòng 2).
+  // Chỉ chèn khi có nội dung ⇒ luồng một tác nhân giữ nguyên prompt cũ.
+  if (focus && (focus.points.length > 0 || focus.note)) {
+    lines.push("");
+    lines.push("<TRONG_TAM_DIEU_TRA>");
+    lines.push(
+      `Gợi ý trọng tâm (vòng ${focus.round && focus.round > 1 ? focus.round : 1}) — chỉ là gợi ý, dữ liệu trong <VU_VIEC> mới là căn cứ:`,
+    );
+    for (const point of focus.points) lines.push(`- ${point}`);
+    if (focus.note) lines.push(`Lưu ý của tác nhân phản biện: ${focus.note}`);
+    lines.push("</TRONG_TAM_DIEU_TRA>");
+  }
+
   lines.push("");
   lines.push("Hãy phân tích và trả về JSON đúng schema đã yêu cầu.");
+  return lines.join("\n");
+}
+
+// ============================================================================
+// Tầng ĐA TÁC NHÂN — prompt của EvidencePlanner & Critic
+// ============================================================================
+//
+// Hai tác nhân này KHÔNG thấy toàn bộ ngữ cảnh như Adjudicator:
+// - EvidencePlanner chỉ thấy ĐẦU VỤ VIỆC + danh mục nguồn D1..D19 (không payload)
+//   ⇒ chọn nguồn nào cần đọc (cắt bớt payload không liên quan trước khi gọi chính).
+// - Critic chỉ thấy BẢN NHÁP đã ẩn danh của Adjudicator + danh mục nguồn còn lại
+//   ⇒ phản biện có trọng tâm thay vì đọc lại cả hồ sơ.
+//
+// Cả hai prompt đều chứa chữ "json" theo yêu cầu của JSON mode (DeepSeek/GLM).
+
+export const AI_PLANNER_SCHEMA = {
+  type: "object",
+  properties: {
+    sourceIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "Mã nguồn cần đọc, vd D1, D4, D7 (tối đa 19)",
+    },
+    reason: { type: "string", description: "1 câu vì sao chọn các nguồn này" },
+    focus: {
+      type: "array",
+      items: { type: "string" },
+      description: "Điểm cần soi kỹ, tối đa 5",
+    },
+  },
+  required: ["sourceIds", "reason", "focus"],
+} as const;
+
+export const AI_PLANNER_SYSTEM_INSTRUCTION = [
+  "Bạn là tác nhân LẬP KẾ HOẠCH BẰNG CHỨNG (EvidencePlanner) của hệ thống điều tra khiếu nại MyThFood.",
+  "Bạn KHÔNG kết luận vụ việc. Nhiệm vụ duy nhất: chọn các NGUỒN DỮ LIỆU (D1..D19) cần đưa vào lượt suy luận chính.",
+  "",
+  "NGUYÊN TẮC:",
+  "1. Danh mục nguồn bên dưới ghi rõ nguồn nào ĐANG CÓ dữ liệu (CÓ) và nguồn nào KHÔNG CÓ.",
+  "2. Chỉ chọn nguồn ĐANG CÓ và thực sự liên quan tới danh mục khiếu nại; không chọn nguồn không có dữ liệu.",
+  "3. Giữ nguồn cốt lõi của mọi vụ việc: D1 (chi tiết đơn), D2 (dòng thời gian), D3 (điều phối), D14 (vụ việc trước).",
+  "4. Chọn ĐỦ nguồn để không bỏ sót bằng chứng có thể lật kết luận (vd danh mục FAKE_DELIVERY cần D4 GPS; PROMO_ABUSE cần D16; sự cố món cần D15).",
+  "5. Không chọn quá nhiều nguồn không liên quan: nguồn thừa làm loãng bằng chứng và tốn token.",
+  "6. Trả về JSON đúng schema, tiếng Việt, không markdown, không thêm chữ ngoài JSON.",
+].join("\n");
+
+export interface EvidenceToolLine {
+  id: string;
+  name: string;
+  available: boolean;
+  detail?: string | null;
+}
+
+/** Prompt của EvidencePlanner: đầu vụ việc + danh mục nguồn (NULL payload). */
+export function buildPlannerPrompt(
+  context: CaseContextSnapshot,
+  catalog: EvidenceToolLine[],
+): string {
+  const c = context.case;
+  const lines: string[] = [];
+  lines.push("<DAU_VU_VIEC>");
+  lines.push(`Mã vụ việc: ${c.caseNumber}`);
+  lines.push(`Loại: ${c.type} · Danh mục: ${c.category} · Mức: ${c.severity}`);
+  lines.push(`Tiêu đề: ${c.subject}`);
+  lines.push(`Mô tả: ${c.description}`);
+  lines.push(
+    `Ảnh bằng chứng đính kèm: ${context.imagesAttached} (bên khiếu nại ${context.reporterImagesAttached}, bên bị khiếu nại ${context.respondentImagesAttached})`,
+  );
+  lines.push(
+    `Bên bị khiếu nại đã phản hồi: ${c.respondentResponse ? "có" : "chưa"}`,
+  );
+  lines.push("</DAU_VU_VIEC>");
+  lines.push("");
+  lines.push("<DANH_MUC_NGUON>");
+  for (const item of catalog) {
+    const status = item.available
+      ? "CÓ"
+      : `KHÔNG CÓ${item.detail ? ` (${item.detail})` : ""}`;
+    lines.push(`- ${item.id} — ${item.name} [${status}]`);
+  }
+  lines.push("</DANH_MUC_NGUON>");
+  lines.push("");
+  lines.push(
+    "Hãy chọn nguồn cần đọc cho vụ việc này và trả về một object json đúng schema: sourceIds (mảng mã nguồn), reason (1 câu), focus (tối đa 5 điểm cần soi).",
+  );
+  return lines.join("\n");
+}
+
+export const AI_CRITIC_SCHEMA = {
+  type: "object",
+  properties: {
+    agreement: {
+      type: "string",
+      enum: ["AGREE", "REVISE"],
+      description: "AGREE = bản nháp đã đủ căn cứ; REVISE = cần sửa/bổ sung",
+    },
+    issues: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          type: {
+            type: "string",
+            enum: [
+              "MISSING_EVIDENCE",
+              "CONTRADICTION",
+              "VERDICT_UNSUPPORTED",
+              "WRONG_PARTY",
+              "WEAK_REASONING",
+              "OVERCONFIDENT",
+              "OTHER",
+            ],
+          },
+          detail: { type: "string" },
+        },
+        required: ["type", "detail"],
+      },
+    },
+    requestMoreSources: {
+      type: "array",
+      items: { type: "string" },
+      description: "Mã nguồn cần bổ sung (D1..D19), rỗng nếu không cần",
+    },
+    confidenceNote: { type: "string" },
+  },
+  required: ["agreement", "issues", "requestMoreSources", "confidenceNote"],
+} as const;
+
+export const AI_CRITIC_SYSTEM_INSTRUCTION = [
+  "Bạn là tác nhân PHẢN BIỆN (Critic) của hệ thống điều tra khiếu nại MyThFood.",
+  "Bạn KHÔNG viết lại toàn bộ phán quyết. Bạn soi BẢN NHÁP của tác nhân Adjudicator xem có chỗ nào thiếu căn cứ, mâu thuẫn dữ liệu, quy lỗi sai bên hoặc tự tin quá mức.",
+  "",
+  "NGUYÊN TẮC:",
+  "1. Chỉ nêu vấn đề CỤ THỂ, kiểm chứng được từ bản nháp và danh mục nguồn; không bắt bẻ câu chữ.",
+  "2. Nếu bản nháp đã nêu đúng sự kiện, đúng bên lỗi và confidence hợp lý ⇒ agreement='AGREE', issues=[] và requestMoreSources=[].",
+  "3. Chỉ yêu cầu thêm nguồn (requestMoreSources) khi nguồn đó ĐANG CÓ trong danh mục và có khả năng làm THAY ĐỔI kết luận. Tối đa 4 nguồn.",
+  "4. Không yêu cầu lại nguồn đã có trong bản nháp (sourcesUsed).",
+  "5. Không đề xuất áp dụng hình phạt nặng hơn khi chưa có bằng chứng; không bịa ID, mốc thời gian hay số tiền.",
+  "6. Trả về JSON đúng schema, tiếng Việt, không markdown, không thêm chữ ngoài JSON.",
+].join("\n");
+
+export interface CriticDraftView {
+  summary: string;
+  suggestedVerdict: string;
+  suggestedFaultParty: string;
+  suggestedSeverity: string;
+  confidence: number;
+  keyFindings: string[];
+  evidenceGaps: string[];
+  sourcesUsed: string[];
+  warnings: string[];
+}
+
+/** Prompt của Critic: bản nháp đã ẩn danh + danh mục nguồn còn lại. */
+export function buildCriticPrompt(
+  draft: CriticDraftView,
+  catalog: EvidenceToolLine[],
+  round: number,
+): string {
+  const lines: string[] = [];
+  lines.push(`<BAN_NHAP round="${round}">`);
+  lines.push(JSON.stringify(draft, null, 2));
+  lines.push("</BAN_NHAP>");
+  lines.push("");
+  lines.push("<DANH_MUC_NGUON>");
+  for (const item of catalog) {
+    const status = item.available
+      ? "CÓ"
+      : `KHÔNG CÓ${item.detail ? ` (${item.detail})` : ""}`;
+    lines.push(`- ${item.id} — ${item.name} [${status}]`);
+  }
+  lines.push("</DANH_MUC_NGUON>");
+  lines.push("");
+  lines.push(
+    "Hãy phản biện bản nháp trên và trả về một object json đúng schema: agreement (AGREE|REVISE), issues, requestMoreSources, confidenceNote.",
+  );
   return lines.join("\n");
 }

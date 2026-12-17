@@ -1,0 +1,77 @@
+[
+  {
+    "runId": "E5-F2-sync-r1",
+    "experiment": "E5",
+    "profile": "W2",
+    "variant": "M2",
+    "repeat": 1,
+    "fault": "faults\\F2.ps1",
+    "faultSync": true,
+    "note": "r2 — dừng promotion-service, ĐỒNG BỘ đồng hồ k6 (§14.7)"
+  },
+  {
+    "runId": "E5-F2-sync-r2",
+    "experiment": "E5",
+    "profile": "W2",
+    "variant": "M2",
+    "repeat": 2,
+    "fault": "faults\\F2.ps1",
+    "faultSync": true,
+    "note": "r2 — dừng promotion-service, ĐỒNG BỘ đồng hồ k6 (§14.7)"
+  },
+  {
+    "runId": "E5-F2-sync-r3",
+    "experiment": "E5",
+    "profile": "W2",
+    "variant": "M2",
+    "repeat": 3,
+    "fault": "faults\\F2.ps1",
+    "faultSync": true,
+    "note": "r2 — dừng promotion-service, ĐỒNG BỘ đồng hồ k6 (§14.7)"
+  },
+  {
+    "runId": "E5-F2-sync-r4",
+    "experiment": "E5",
+    "profile": "W2",
+    "variant": "M2",
+    "repeat": 4,
+    "fault": "faults\\F2.ps1",
+    "faultSync": true,
+    "note": "r2 — dừng promotion-service, ĐỒNG BỘ đồng hồ k6 (§14.7)"
+  },
+  {
+    "runId": "E5-F2-sync-r5",
+    "experiment": "E5",
+    "profile": "W2",
+    "variant": "M2",
+    "repeat": 5,
+    "fault": "faults\\F2.ps1",
+    "faultSync": true,
+    "note": "r2 — dừng promotion-service, ĐỒNG BỘ đồng hồ k6 (§14.7)"
+  },
+
+  {
+    "runId": "E1-W4-r2",
+    "experiment": "E1",
+    "profile": "W4",
+    "variant": "M2",
+    "repeat": 2,
+    "note": "r2 — điểm gãy co giãn, lặp 2/3"
+  },
+  {
+    "runId": "E1-W4-r3",
+    "experiment": "E1",
+    "profile": "W4",
+    "variant": "M2",
+    "repeat": 3,
+    "note": "r2 — điểm gãy co giãn, lặp 3/3"
+  },
+  {
+    "runId": "E1-W4-r4",
+    "experiment": "E1",
+    "profile": "W4",
+    "variant": "M2",
+    "repeat": 4,
+    "note": "r2 — điểm gãy co giãn, lặp 4/4 (dùng để có n≥3 cùng ảnh chụp mã)"
+  }
+]

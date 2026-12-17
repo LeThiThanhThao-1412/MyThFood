@@ -6,6 +6,7 @@ import { PenaltyEntity } from "../modules/penalty/infrastructure/penalty.entity"
 import { AppealEntity } from "../modules/penalty/infrastructure/appeal.entity";
 import { FraudRuleEntity } from "../modules/fraud/fraud-rule.entity";
 import { CaseAiAnalysisEntity } from "../modules/assistant/infrastructure/analysis.entity";
+import { CaseAiAgentStepEntity } from "../modules/assistant/infrastructure/agent-step.entity";
 import { MerchantWarningEntity } from "../modules/monitor/infrastructure/merchant-warning.entity";
 
 export const getDatabaseConfig = (
@@ -25,6 +26,8 @@ export const getDatabaseConfig = (
     FraudRuleEntity,
     // Bản phân tích AI đã lưu (AI tự chạy nền khi khiếu nại được tạo).
     CaseAiAnalysisEntity,
+    // Vết từng bước của tầng đa tác nhân (chỉ dữ liệu đã ẩn danh).
+    CaseAiAgentStepEntity,
     // Cảnh báo/khóa nhà hàng theo tỉ lệ khiếu nại tuần.
     MerchantWarningEntity,
   ],

@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger, forwardRef } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+  UnprocessableEntityException,
+  forwardRef,
+} from "@nestjs/common";
 import {
   CaseCategory,
   FaultParty,
@@ -43,10 +50,20 @@ import {
   AI_PAIR_IMAGE_SYSTEM_INSTRUCTION,
   AI_SUGGESTION_SCHEMA,
   AI_SYSTEM_INSTRUCTION,
+  AdjudicatorFocus,
+  CriticDraftView,
   buildImagePrompt,
   buildPairImagePrompt,
   buildUserPrompt,
 } from "../domain/assistant.prompt";
+import type {
+  AgentStepsView,
+  AiAgentId,
+  AiAgentStepStatus,
+  AiAgentTranscript,
+  AiCritique,
+  AiEvidencePlan,
+} from "../domain/agent.types";
 import {
   DEFAULT_IMAGE_MATCH_POLICY,
   deliveryMatchFromDecision,
@@ -64,11 +81,23 @@ import {
 import { parseVnDateTime } from "../domain/vn-time";
 import {
   ASSISTANT_LLM,
+  ASSISTANT_TEXT_LLM,
   AssistantLlmClient,
   LlmImageFailure,
   LlmInlineImage,
+  LlmJsonResponse,
+  LlmUsage,
 } from "../infrastructure/llm.types";
+import {
+  adjudicatorUsesTextProvider,
+  resolveTextLlmProvider,
+} from "../infrastructure/llm.provider";
 import { CaseAiAnalysisRepository } from "../infrastructure/analysis.repository";
+import { AgentTraceRecorder } from "./agents/agent-trace";
+import { emptyPiiStamp } from "./agents/agent-step";
+import { EvidencePlannerAgent } from "./agents/planner.agent";
+import { CriticAgent } from "./agents/critic.agent";
+import { EvidenceToolbox } from "./tools/evidence-toolbox";
 import { CaseRepository } from "../../case/infrastructure/case.repository";
 import {
   CaseService,
@@ -82,6 +111,7 @@ import {
   redactPayload,
   resolvePiiMode,
 } from "./pii/pii-redactor";
+import { assertPromptPiiFree } from "./pii/agent-pii";
 import { AnalyzeCaseDto } from "./dtos/assistant.dto";
 import type { AuthUser } from "../../case/application/case.service";
 
@@ -117,6 +147,23 @@ interface NormalizedSuggestion {
   followUpQuestions: string[];
   respondentQuestions: string[];
   warnings: string[];
+}
+
+/**
+ * Kết quả một lượt gọi Adjudicator — **có thể bị chặn vì PII**.
+ *
+ * `blocked: true` nghĩa là prompt còn dữ liệu cá nhân ⇒ KHÔNG gọi model, không
+ * gửi sang provider nào khác (kể cả DeepSeek); `violations` chỉ chứa `key:<tên>`
+ * / `value:<loại>` như `assertPromptPiiFree`, không bao giờ chứa giá trị.
+ */
+interface AdjudicatorCall {
+  blocked: boolean;
+  response: LlmJsonResponse<RawSuggestion> | null;
+  provider: string;
+  model: string;
+  durationMs: number;
+  promptChars: number;
+  violations: string[];
 }
 
 /**
@@ -182,6 +229,34 @@ const envInt = (
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
 };
+
+/** Cộng token của nhiều lượt gọi model (null = không rõ, khác 0 = không có). */
+function sumUsage(
+  a: LlmUsage | null | undefined,
+  b: LlmUsage | null | undefined,
+): LlmUsage | null {
+  if (!a && !b) return null;
+  const add = (
+    x: number | null | undefined,
+    y: number | null | undefined,
+  ): number | null => (x == null && y == null ? null : (x ?? 0) + (y ?? 0));
+  return {
+    promptTokens: add(a?.promptTokens, b?.promptTokens),
+    outputTokens: add(a?.outputTokens, b?.outputTokens),
+    totalTokens: add(a?.totalTokens, b?.totalTokens),
+  };
+}
+
+/**
+ * Critic nêu `REVISE` ⇒ hạ độ tin cậy: 0.05/vấn đề, tối đa 0.25, sàn 0.20.
+ *
+ * `confidence` trong `NormalizedSuggestion` là **phân số 0..1** (xem
+ * `clampConfidence`) — không phải phần trăm; trừ theo thang 0..1 để mức hạ
+ * tương đương 5 điểm phần trăm/vấn đề (tối đa 25 điểm), sàn 20%.
+ */
+const CRITIC_PENALTY_PER_ISSUE = 0.05;
+const CRITIC_PENALTY_MAX = 0.25;
+const CRITIC_CONFIDENCE_FLOOR = 0.2;
 
 /** Câu hỏi không phải bằng chứng / không làm thay đổi kết luận. */
 const QUESTION_NOISE =
@@ -255,6 +330,12 @@ export class AssistantService {
    */
   private readonly autoStatus = new Map<string, CaseAiAutoStatus>();
 
+  /** Client LLM của các tác nhân **văn bản** (DeepSeek, hoặc lùi về client vision). */
+  private readonly textLlm: AssistantLlmClient;
+
+  /** Đã cảnh báo vì sao tầng đa tác nhân tự tắt (chỉ log một lần mỗi tiến trình). */
+  private multiAgentFallbackLogged = false;
+
   constructor(
     private readonly contextService: CaseContextService,
     @Inject(ASSISTANT_LLM) private readonly llm: AssistantLlmClient,
@@ -263,7 +344,69 @@ export class AssistantService {
     // forwardRef vì CaseModule cũng cần AssistantService (tự phân tích nền).
     @Inject(forwardRef(() => CaseService))
     private readonly caseService: CaseService,
-  ) {}
+    // Các phụ thuộc của tầng đa tác nhân: @Optional để unit test cũ (5 tham số)
+    // và môi trường chưa cấu hình DeepSeek vẫn dựng được service.
+    @Optional()
+    @Inject(ASSISTANT_TEXT_LLM)
+    textLlm?: AssistantLlmClient,
+    private readonly toolbox: EvidenceToolbox = new EvidenceToolbox(),
+    private readonly planner: EvidencePlannerAgent = new EvidencePlannerAgent(),
+    private readonly critic: CriticAgent = new CriticAgent(),
+  ) {
+    // Thiếu token (test/DI tối giản) ⇒ dùng chung client vision như trước.
+    this.textLlm = textLlm ?? this.llm;
+  }
+
+  /**
+   * Có chạy tầng **đa tác nhân** không.
+   *
+   * Điều kiện: `AI_MULTI_AGENT` không tắt **và** đường chữ đang thật sự có
+   * provider riêng (DeepSeek). Thiếu `DEEPSEEK_API_KEY` ⇒ các tác nhân văn bản
+   * sẽ dùng chung client vision, gọi thêm Planner/Critic chỉ đội chi phí mà
+   * không thêm năng lực ⇒ giữ luồng một lượt như trước.
+   */
+  get multiAgent(): boolean {
+    if (!envBool("AI_MULTI_AGENT", true)) return false;
+    return resolveTextLlmProvider().fallbackReason === null;
+  }
+
+  /**
+   * `multiAgent` kèm **cảnh báo một lần** khi tầng này tự tắt vì đường chữ không
+   * dùng được DeepSeek (điển hình: thiếu `DEEPSEEK_API_KEY`).
+   *
+   * Vì sao cần log: `/assistant/health` có `textFallbackReason` nhưng admin
+   * thường chỉ đọc log service; im lặng tắt Planner/Critic trông như "AI bỗng
+   * chạy một lượt". Log đúng **một lần** mỗi tiến trình để không làm ngập log
+   * theo từng vụ việc / mỗi lần gọi health.
+   */
+  private resolveMultiAgent(): boolean {
+    if (!envBool("AI_MULTI_AGENT", true)) return false;
+    const resolution = resolveTextLlmProvider();
+    if (resolution.fallbackReason === null) return true;
+    if (!this.multiAgentFallbackLogged) {
+      this.multiAgentFallbackLogged = true;
+      const why =
+        resolution.fallbackReason === "MISSING_DEEPSEEK_API_KEY"
+          ? "thiếu DEEPSEEK_API_KEY"
+          : `AI_TEXT_PROVIDER không dùng DeepSeek (${resolution.fallbackReason})`;
+      this.logger.warn(
+        `Tầng đa tác nhân tự tắt (${resolution.fallbackReason}: ${why}) — ` +
+          `tác nhân văn bản dùng chung client ${this.llm?.provider || this.textLlm?.provider || "AI_PROVIDER"}; ` +
+          "phân tích chạy luồng một lượt như trước.",
+      );
+    }
+    return false;
+  }
+
+  /** Số vòng phản biện tối đa của Critic (`AI_AGENT_ROUNDS`, mặc định 2, trần 3). */
+  get agentRounds(): number {
+    return envInt("AI_AGENT_ROUNDS", 2, 1, 3);
+  }
+
+  /** Có lưu vết từng bước tác nhân vào `case_ai_agent_steps` không. */
+  get agentTrace(): boolean {
+    return envBool("AI_AGENT_TRACE", true);
+  }
 
   /**
    * Có tự phân tích khi vụ việc vừa được tạo không (`AI_AUTO_ANALYZE`, mặc định bật).
@@ -306,6 +449,7 @@ export class AssistantService {
   }
 
   getHealth(): AssistantHealth {
+    const textResolution = resolveTextLlmProvider();
     const enabledContextSources = CASE_CONTEXT_SOURCES.filter((source) => {
       switch (source.id) {
         case "D15":
@@ -339,6 +483,15 @@ export class AssistantService {
       promptCharBudget: envInt("AI_PROMPT_CHAR_BUDGET", 48000, 4000, 200000),
       deepOutput: deepOutputEnabled(),
       autoAnalyze: this.autoAnalyze,
+      // Tầng đa tác nhân: provider văn bản tách khỏi provider vision.
+      textProvider: this.textLlm.provider,
+      textModel: this.textLlm.model,
+      textHasApiKey: this.textLlm.hasApiKey,
+      textFallbackReason: textResolution.fallbackReason,
+      adjudicatorProvider: adjudicatorUsesTextProvider() ? "text" : "vision",
+      multiAgent: this.multiAgent,
+      agentRounds: this.agentRounds,
+      agentTrace: this.agentTrace,
     };
   }
 
@@ -418,6 +571,46 @@ export class AssistantService {
       );
       return null;
     }
+  }
+
+  /**
+   * Vết từng bước của tầng đa tác nhân ở lượt phân tích gần nhất.
+   *
+   * Ưu tiên bảng `case_ai_agent_steps`; bảng chưa được tạo (dev chưa chạy SQL)
+   * hoặc chưa ghi vết thì lùi về `agentTranscript` đã lưu trong payload bản phân
+   * tích — admin vẫn xem được vết thay vì nhận lỗi 500.
+   */
+  async getAgentSteps(caseId: string): Promise<AgentStepsView> {
+    try {
+      const view = await this.analysisRepo.findAgentSteps(caseId);
+      if (view) return view;
+    } catch (err: any) {
+      this.logger.warn(
+        `Không đọc được vết tác nhân (${caseId}): ${err?.message ?? err}`,
+      );
+    }
+
+    const record = await this.getAnalysis(caseId);
+    const transcript = record?.suggestion?.agentTranscript;
+    if (transcript) {
+      return {
+        caseId,
+        runId: transcript.runId,
+        startedAt: transcript.startedAt,
+        finishedAt: transcript.finishedAt,
+        rounds: transcript.rounds,
+        steps: transcript.steps,
+      };
+    }
+
+    return {
+      caseId,
+      runId: null,
+      startedAt: null,
+      finishedAt: null,
+      rounds: 0,
+      steps: [],
+    };
   }
 
   /**
@@ -702,6 +895,57 @@ export class AssistantService {
       maxImages,
     );
 
+    // ---- Tầng đa tác nhân: EvidencePlanner chọn nguồn cần đọc ----
+    // Planner chỉ thấy danh mục nguồn (không payload) ⇒ chọn nguồn nào đáng đọc
+    // cho danh mục khiếu nại này; `activeSnapshot` là ngữ cảnh ĐÃ CẮT (chỉ còn
+    // nguồn được chọn + nguồn cốt lõi + nguồn không có dữ liệu). Mọi lượt gọi
+    // model bên dưới dùng `activeSnapshot`; `snapshot` đầy đủ vẫn giữ để chuẩn
+    // hoá/kiểm tra (normalize, evidenceWeight, nguồn thiếu).
+    const multiAgent = this.resolveMultiAgent();
+    const recorder = multiAgent ? new AgentTraceRecorder() : null;
+    let activeSnapshot = snapshot;
+    let focus: AdjudicatorFocus | null = null;
+    let acceptedSourceIds = (snapshot.sources ?? [])
+      .filter((s) => s.available === true)
+      .map((s) => s.id);
+    const notes: string[] = [];
+
+    if (multiAgent) {
+      const planOutcome = await this.planner.run({
+        llm: this.textLlm,
+        snapshot,
+        catalog: this.toolbox.catalog(snapshot),
+        round: 1,
+      });
+      recorder?.record(planOutcome, { agentId: "PLANNER", round: 1 });
+      notes.push(...planOutcome.warnings);
+
+      const plan: AiEvidencePlan | null =
+        planOutcome.status === "OK" ? planOutcome.data : null;
+      if (!plan) {
+        notes.push(
+          "EvidencePlanner không chốt được kế hoạch bằng chứng — dùng toàn bộ ngữ cảnh đã thu thập.",
+        );
+      } else {
+        const fetched = this.toolbox.fetch(snapshot, plan.sourceIds);
+        notes.push(...fetched.diagnostics);
+        if (fetched.accepted.length > 0) {
+          // Nguồn cốt lõi luôn được toolbox giữ; `restrict` bỏ luôn field dẫn
+          // xuất (menuItems, promotions…) của nguồn không đọc.
+          acceptedSourceIds = fetched.accepted;
+          activeSnapshot = this.toolbox.restrict(snapshot, fetched.accepted);
+          focus = { points: plan.focus, note: null, round: 1 };
+          notes.push(
+            `EvidencePlanner chọn đọc ${fetched.accepted.join(", ")} — ${plan.reason}`,
+          );
+        } else {
+          notes.push(
+            "EvidencePlanner không chọn được nguồn nào có dữ liệu — dùng toàn bộ ngữ cảnh đã thu thập.",
+          );
+        }
+      }
+    }
+
     // ---- Lượt 1: ĐỌC ẢNH bằng schema nhỏ (model vision) ----
     // Tách khỏi lượt suy luận vì model vision free hay trả JSON hỏng khi phải
     // nhả cùng lúc schema lớn; schema nhỏ giúp phần ảnh luôn được đọc thay vì bị
@@ -715,7 +959,9 @@ export class AssistantService {
      * không chỉ thấy câu "model không đọc ảnh".
      */
     let imageFailure: LlmImageFailure | null = null;
-    const notes: string[] = [];
+    /** Model + thời gian lượt đọc ảnh — chỉ dùng để ghi vết tác nhân. */
+    let imageModel = this.llm.visionModel ?? this.llm.model;
+    let imageReadMs = 0;
 
     // Ảnh chuẩn món là dữ liệu đối chiếu quan trọng với sự cố món ăn. Nếu có
     // ảnh nhưng không đính kèm được suất nào, phải nói rõ cho admin thay vì im lặng.
@@ -739,10 +985,11 @@ export class AssistantService {
     notes.push(...this.describeSkippedImages(snapshot));
 
     if (images.length > 0) {
+      const imageStartedAt = Date.now();
       try {
         const imageResponse = await this.llm.generateJson<AiImageFindings>({
           systemInstruction: AI_IMAGE_SYSTEM_INSTRUCTION,
-          prompt: buildImagePrompt(snapshot),
+          prompt: buildImagePrompt(activeSnapshot),
           schema: AI_IMAGE_SCHEMA as unknown as Record<string, unknown>,
           images,
           temperature: 0.1,
@@ -750,6 +997,7 @@ export class AssistantService {
         });
         imageFindings = imageResponse.data ?? null;
         imagesUsed = imageResponse.imagesUsed ?? images.length;
+        imageModel = imageResponse.model ?? imageModel;
         imageUsage = imageResponse.usage;
         imageFailure = imageResponse.imageFailure ?? null;
         notes.push(...(imageResponse.notes ?? []));
@@ -774,6 +1022,7 @@ export class AssistantService {
           `Không đọc được ${images.length} ảnh bằng chứng (${err?.message ?? "lỗi model vision"}) — phân tích chỉ dựa trên dữ liệu chữ.`,
         );
       }
+      imageReadMs = Date.now() - imageStartedAt;
     }
 
     // ---- Lượt 1b: ĐỌC TỪNG CẶP ẢNH ([ảnh thực đơn] ↔ [ảnh khách chụp]) ----
@@ -783,7 +1032,12 @@ export class AssistantService {
     // mọi trường hợp khác giữ nguyên hành vi cũ (không tốn thêm lượt gọi nào).
     let pairwise: PairwiseSummary | null = null;
     if (pairs && pairs.sets.length > 0) {
-      pairwise = await this.readImagePairs(caseId, snapshot, pairs, notes);
+      pairwise = await this.readImagePairs(
+        caseId,
+        activeSnapshot,
+        pairs,
+        notes,
+      );
       if (pairwise) {
         imageFindings = this.mergePairwiseFindings(imageFindings, pairwise);
       }
@@ -797,23 +1051,103 @@ export class AssistantService {
     if (imageFindings) {
       imageFindings = this.applyImageMatchScoring(
         imageFindings,
-        snapshot,
+        activeSnapshot,
         notes,
         pairwise,
       );
     }
 
-    // ---- Lượt 2: SUY LUẬN CHỮ với kết quả ảnh đã đọc ----
+    // Ghi vết lượt đọc ảnh (model vision) — chỉ digest + tóm tắt, không ảnh.
+    if (recorder && images.length > 0) {
+      this.traceStep(recorder, {
+        agentId: "IMAGE_READER",
+        round: 1,
+        provider: this.llm.provider,
+        model: imageModel,
+        status: imageFindings ? "OK" : "FAILED",
+        durationMs: imageReadMs,
+        promptChars: 0,
+        outputChars: 0,
+        digestInput: {
+          caseNumber: snapshot.case.caseNumber,
+          imagesAttached: images.length,
+          imageKinds: [
+            ...new Set(images.map((img) => img.kind ?? "REPORTER")),
+          ].sort(),
+          imagePlan: snapshot.imagePlan ?? null,
+        },
+        output: imageFindings ?? null,
+        warnings: imageFailure
+          ? [
+              `Không đọc được ảnh: ${imageFailure.reason} (${imageFailure.detail})`,
+            ]
+          : [],
+      });
+    }
+
+    // ---- Lượt 2: SUY LUẬN CHÍNH (Adjudicator) với kết quả ảnh đã đọc ----
+    // Adjudicator chạy trên client VĂN BẢN (DeepSeek) khi tầng đa tác nhân bật;
+    // đặt `AI_ADJUDICATOR_PROVIDER=vision` để quay lại client vision cũ.
     const unreadableImages =
       images.length > 0 && imageFindings === null ? images.length : 0;
-    const response = await this.llm.generateJson<RawSuggestion>({
-      systemInstruction: AI_SYSTEM_INSTRUCTION,
-      prompt: buildUserPrompt(snapshot, imageFindings, unreadableImages),
-      schema: AI_SUGGESTION_SCHEMA as unknown as Record<string, unknown>,
-      // Ảnh đã đọc ở lượt 1: gửi lại chỉ tốn token và dễ làm model chữ trả JSON lỗi.
-      images: [],
-      temperature: 0.2,
-      maxOutputTokens: 6000,
+    const adjudicatorLlm =
+      multiAgent && adjudicatorUsesTextProvider() ? this.textLlm : this.llm;
+    const adjudicator = await this.callAdjudicator({
+      llm: adjudicatorLlm,
+      snapshot: activeSnapshot,
+      imageFindings,
+      unreadableImages,
+      focus,
+    });
+    const adjudicatorDigest = {
+      caseNumber: snapshot.case.caseNumber,
+      sourcesRead: activeSnapshot.sources
+        .filter((s) => s.available === true)
+        .map((s) => s.id),
+      imagesAnalyzed: imagesUsed ?? images.length,
+      focus: focus ?? null,
+    };
+    if (adjudicator.blocked || !adjudicator.response) {
+      // Prompt còn PII ⇒ không gọi model. Không có bản nháp nào để chuẩn hoá
+      // nên dừng lượt phân tích (fail-closed) thay vì trả gợi ý dựa trên dữ liệu
+      // chưa ẩn danh.
+      const blockedNote = this.adjudicatorBlockedNote(
+        adjudicator.violations,
+        adjudicator.provider,
+      );
+      this.traceStep(recorder, {
+        agentId: "ADJUDICATOR",
+        round: 1,
+        provider: adjudicator.provider,
+        model: adjudicator.model,
+        status: "BLOCKED",
+        durationMs: adjudicator.durationMs,
+        promptChars: adjudicator.promptChars,
+        outputChars: 0,
+        digestInput: adjudicatorDigest,
+        output: null,
+        warnings: [blockedNote],
+      });
+      this.logger.warn(`${blockedNote} (case ${snapshot.case.caseNumber})`);
+      throw new UnprocessableEntityException(
+        `Không thể phân tích ${snapshot.case.caseNumber}: ${blockedNote} ` +
+          'Kiểm tra lớp ẩn danh ngữ cảnh (AI_PII_MODE) rồi bấm "Phân tích lại".',
+      );
+    }
+    const response = adjudicator.response;
+    this.traceStep(recorder, {
+      agentId: "ADJUDICATOR",
+      round: 1,
+      provider: adjudicatorLlm.provider,
+      model: response.model,
+      status: "OK",
+      durationMs: adjudicator.durationMs,
+      promptChars: adjudicator.promptChars,
+      outputChars: response.rawText?.length ?? 0,
+      digestInput: adjudicatorDigest,
+      output: response.data,
+      warnings: response.notes ?? [],
+      usage: response.usage,
     });
 
     const mergedRaw = this.mergeImageFindings(response.data, imageFindings);
@@ -823,8 +1157,33 @@ export class AssistantService {
       imagesUsed = response.imagesUsed ?? snapshot.imagesAttached;
     }
     notes.push(...(response.notes ?? []));
-    const normalized = this.normalize(mergedRaw, snapshot, imagesUsed);
-    const textUsage = response.usage;
+    let normalized = this.normalize(mergedRaw, snapshot, imagesUsed);
+    let finalModel = response.model;
+    let textUsage: LlmUsage | null = response.usage ?? null;
+
+    // ---- Lượt 3: CRITIC phản biện bản nháp; REVISE ⇒ mở vòng 2 (tối đa) ----
+    let rounds = 1;
+    if (multiAgent && recorder) {
+      const refine = await this.runCriticRounds({
+        snapshot,
+        activeSnapshot,
+        acceptedSourceIds,
+        imageFindings,
+        imagesUsed,
+        unreadableImages,
+        normalized,
+        focus,
+        adjudicatorLlm,
+        recorder,
+        notes,
+        maxRounds: this.agentRounds,
+      });
+      activeSnapshot = refine.activeSnapshot;
+      normalized = refine.normalized;
+      finalModel = refine.model ?? finalModel;
+      textUsage = sumUsage(textUsage, refine.usage);
+      rounds = refine.rounds;
+    }
     const combineTokens = (
       a: number | null | undefined,
       b: number | null | undefined,
@@ -852,16 +1211,20 @@ export class AssistantService {
     );
 
     this.logger.log(
-      `AI analyzed ${snapshot.case.caseNumber} | model=${response.model} ` +
+      `AI analyzed ${snapshot.case.caseNumber} | model=${finalModel} ` +
         `tokens=${usage.totalTokens ?? "n/a"} images=${imagesUsed}/${images.length} ` +
-        `imageStatus=${imageDiagnostics.status} ms=${Date.now() - startedAt} by=${user.userId}`,
+        `imageStatus=${imageDiagnostics.status} rounds=${rounds} ` +
+        `multiAgent=${multiAgent} ms=${Date.now() - startedAt} by=${user.userId}`,
     );
+
+    // Vết đa tác nhân: gắn vào payload để admin xem lại + lưu bảng riêng.
+    const transcript = recorder ? recorder.finish(rounds) : null;
 
     const suggestion: CaseAiSuggestion = {
       caseId: snapshot.case.id,
       caseNumber: snapshot.case.caseNumber,
       generatedAt: new Date().toISOString(),
-      model: response.model,
+      model: finalModel,
       summary: normalized.summary,
       imagesAnalyzed: imagesUsed,
       imageDiagnostics,
@@ -891,7 +1254,9 @@ export class AssistantService {
       suggestedResolutionNote: normalized.suggestedResolutionNote,
       followUpQuestions: normalized.followUpQuestions,
       respondentQuestions: normalized.respondentQuestions,
-      sourcesUsed: snapshot.sources
+      // Nguồn THỰC SỰ đã đọc ở lượt này (sau khi EvidencePlanner/Critic lọc) —
+      // đây là danh sách admin dùng để đối chiếu "vì sao kết luận như vậy".
+      sourcesUsed: activeSnapshot.sources
         .filter((s) => s.available)
         .map((s) => `${s.id} · ${s.name}`),
       sourcesMissing: snapshot.sources
@@ -914,9 +1279,13 @@ export class AssistantService {
       timelineHighlights: normalized.timelineHighlights,
       whatWouldChangeVerdict: normalized.whatWouldChangeVerdict,
       usage,
+      ...(transcript ? { agentTranscript: transcript } : {}),
     };
 
     await this.saveAnalysisQuietly(suggestion, source);
+    if (transcript && this.agentTrace) {
+      await this.saveAgentStepsQuietly(suggestion, transcript);
+    }
 
     // Chốt lần cuối: kể cả output của model cũng không được chứa PII (model có
     // thể lặp lại tên/SĐT đọc được trong chat). Chạy enforce bất kể cấu hình.
@@ -946,6 +1315,376 @@ export class AssistantService {
         `Không lưu được bản phân tích của ${suggestion.caseNumber}: ${err?.message ?? err}`,
       );
     }
+  }
+
+  /**
+   * Lưu vết từng bước tác nhân vào `case_ai_agent_steps` (ghi đè lượt gần nhất).
+   *
+   * Bảng này chỉ để admin soi lại *cách* AI đi tới kết luận; lỗi lưu (dev chưa
+   * chạy DDL) không được làm hỏng kết quả phân tích — vết vẫn còn trong
+   * `payload.agentTranscript` của bản phân tích.
+   */
+  private async saveAgentStepsQuietly(
+    suggestion: CaseAiSuggestion,
+    transcript: AiAgentTranscript,
+  ): Promise<void> {
+    try {
+      await this.analysisRepo.saveAgentSteps({
+        caseId: suggestion.caseId,
+        caseNumber: suggestion.caseNumber,
+        transcript,
+      });
+    } catch (err: any) {
+      this.logger.warn(
+        `Không lưu được vết tác nhân của ${suggestion.caseNumber}: ${err?.message ?? err}`,
+      );
+    }
+  }
+
+  /**
+   * Ghi một bước **không** đi qua `callAgentStep` (đọc ảnh, Adjudicator) vào sổ vết.
+   *
+   * Adjudicator gọi trực tiếp client để giữ nguyên luồng `mergeImageFindings` +
+   * `normalize` của một lượt; vết vẫn được ghi cùng định dạng với Planner/Critic
+   * (`inputDigest` băm đầu vào đã ẩn danh, output được `AgentTraceRecorder` scrub
+   * lại lần nữa trước khi vào sổ).
+   */
+  private traceStep(
+    recorder: AgentTraceRecorder | null,
+    input: {
+      agentId: AiAgentId;
+      round: number;
+      provider: string;
+      model: string;
+      status: AiAgentStepStatus;
+      durationMs: number;
+      promptChars: number;
+      outputChars: number;
+      digestInput: unknown;
+      output: unknown;
+      warnings: string[];
+      usage?: LlmUsage | null;
+    },
+  ): void {
+    recorder?.record(
+      {
+        status: input.status,
+        data: input.output,
+        provider: input.provider,
+        model: input.model,
+        durationMs: input.durationMs,
+        promptChars: input.promptChars,
+        outputChars: input.outputChars,
+        digestInput: input.digestInput,
+        output: input.output,
+        warnings: input.warnings,
+        pii: emptyPiiStamp(),
+        usage: input.usage ?? null,
+      },
+      { agentId: input.agentId, round: input.round },
+    );
+  }
+
+  /**
+   * Gọi Adjudicator trên ngữ cảnh (đã cắt theo Planner/Critic) + trọng tâm điều tra.
+   *
+   * Không gửi ảnh: ảnh đã đọc ở lượt vision và truyền vào qua `imageFindings`.
+   *
+   * **Chốt PII**: prompt lượt suy luận chính cũng đi qua `assertPromptPiiFree`
+   * như Planner/Critic. Thừa hưởng từ ngữ cảnh (đã ẩn danh) là chưa đủ: nếu lớp
+   * ẩn danh ngữ cảnh có lỗ hổng thì đây là chốt cuối trước khi dữ liệu rời sang
+   * provider khác. Còn PII ⇒ trả `blocked: true`, **không gọi model**.
+   */
+  private async callAdjudicator(args: {
+    llm: AssistantLlmClient;
+    snapshot: CaseContextSnapshot;
+    imageFindings: AiImageFindings | null;
+    unreadableImages: number;
+    focus: AdjudicatorFocus | null;
+  }): Promise<AdjudicatorCall> {
+    const prompt = buildUserPrompt(
+      args.snapshot,
+      args.imageFindings,
+      args.unreadableImages,
+      args.focus,
+    );
+    const startedAt = Date.now();
+    const promptChars = AI_SYSTEM_INSTRUCTION.length + prompt.length;
+    const provider = args.llm?.provider ?? "unknown";
+    const model = args.llm?.model ?? "";
+
+    const check = assertPromptPiiFree({ prompt });
+    if (!check.ok) {
+      return {
+        blocked: true,
+        response: null,
+        provider,
+        model,
+        durationMs: Date.now() - startedAt,
+        promptChars,
+        violations: check.violations,
+      };
+    }
+
+    const response = await args.llm.generateJson<RawSuggestion>({
+      systemInstruction: AI_SYSTEM_INSTRUCTION,
+      prompt,
+      schema: AI_SUGGESTION_SCHEMA as unknown as Record<string, unknown>,
+      images: [],
+      temperature: 0.2,
+      maxOutputTokens: 6000,
+    });
+    return {
+      blocked: false,
+      response,
+      provider,
+      model,
+      durationMs: Date.now() - startedAt,
+      promptChars,
+      violations: [],
+    };
+  }
+
+  /** Câu chặn Adjudicator vì PII — chỉ nêu mã vi phạm, không bao giờ nêu giá trị. */
+  private adjudicatorBlockedNote(
+    violations: string[],
+    provider: string,
+  ): string {
+    return (
+      `Chặn gọi ADJUDICATOR: prompt còn dữ liệu có thể là PII (${violations.join(", ")}) — ` +
+      `không gửi sang provider ${provider}.`
+    );
+  }
+
+  /**
+   * Vòng phản biện Critic + (nếu cần) vòng sửa của Adjudicator.
+   *
+   * Luồng: Critic đọc bản nháp đã ẩn danh → `AGREE` thì dừng; `REVISE` (hoặc xin
+   * thêm nguồn) và còn vòng ⇒ toolbox lọc nguồn xin thêm, dựng `AdjudicatorFocus`
+   * từ chính các vấn đề Critic nêu rồi gọi lại Adjudicator trên ngữ cảnh mở rộng.
+   * Critic vòng cuối vẫn `REVISE` ⇒ **hạ độ tin cậy** (không giấu bất đồng).
+   *
+   * Không bao giờ ném lỗi: Critic lỗi/PII bị chặn ⇒ giữ nguyên bản nháp Adjudicator.
+   */
+  private async runCriticRounds(args: {
+    snapshot: CaseContextSnapshot;
+    activeSnapshot: CaseContextSnapshot;
+    acceptedSourceIds: string[];
+    imageFindings: AiImageFindings | null;
+    imagesUsed: number;
+    unreadableImages: number;
+    normalized: NormalizedSuggestion;
+    focus: AdjudicatorFocus | null;
+    adjudicatorLlm: AssistantLlmClient;
+    recorder: AgentTraceRecorder;
+    notes: string[];
+    maxRounds: number;
+  }): Promise<{
+    activeSnapshot: CaseContextSnapshot;
+    normalized: NormalizedSuggestion;
+    model: string | null;
+    usage: LlmUsage | null;
+    rounds: number;
+  }> {
+    const maxRounds = Math.max(1, Math.min(3, Math.trunc(args.maxRounds)));
+    let activeSnapshot = args.activeSnapshot;
+    let accepted = [...args.acceptedSourceIds];
+    let normalized = args.normalized;
+    let model: string | null = null;
+    let usage: LlmUsage | null = null;
+    let rounds = 1;
+    /** Ý kiến Critic của vòng cuối — dùng để hạ độ tin cậy nếu vẫn `REVISE`. */
+    let lastCritique: AiCritique | null = null;
+
+    for (let round = 1; round <= maxRounds; round++) {
+      const readIds = new Set(
+        activeSnapshot.sources.filter((s) => s.available).map((s) => s.id),
+      );
+      const draft: CriticDraftView = {
+        summary: normalized.summary,
+        suggestedVerdict: normalized.suggestedVerdict,
+        suggestedFaultParty: normalized.suggestedFaultParty,
+        suggestedSeverity: normalized.suggestedSeverity,
+        confidence: normalized.confidence,
+        keyFindings: normalized.keyFindings,
+        evidenceGaps: normalized.evidenceGaps,
+        sourcesUsed: activeSnapshot.sources
+          .filter((s) => s.available)
+          .map((s) => `${s.id} · ${s.name}`),
+        warnings: normalized.warnings,
+      };
+
+      const outcome = await this.critic.run({
+        llm: this.textLlm,
+        draft,
+        // Critic chỉ thấy nguồn CHƯA đọc ⇒ xin thêm đúng thứ còn thiếu.
+        catalog: this.toolbox
+          .catalog(args.snapshot)
+          .filter((item) => !readIds.has(item.id)),
+        round,
+      });
+      args.recorder.record(outcome, { agentId: "CRITIC", round });
+      args.notes.push(...outcome.warnings);
+
+      const critique: AiCritique | null =
+        outcome.status === "OK" ? outcome.data : null;
+      if (!critique) {
+        args.notes.push(
+          `Critic không trả được ý kiến ở vòng ${round} — giữ bản nháp Adjudicator.`,
+        );
+        break;
+      }
+      lastCritique = critique;
+
+      if (critique.issues.length > 0) {
+        const shown = critique.issues
+          .slice(0, 3)
+          .map((issue) => `[${issue.type}] ${issue.detail}`)
+          .join(" · ");
+        args.notes.push(
+          `Critic vòng ${round} nêu ${critique.issues.length} vấn đề: ${shown}`,
+        );
+      }
+      if (critique.confidenceNote) {
+        args.notes.push(`Critic lưu ý độ tin cậy: ${critique.confidenceNote}`);
+      }
+
+      const wantsMore = critique.requestMoreSources.length > 0;
+      if (critique.agreement === "AGREE" && !wantsMore) break;
+      // Hết vòng cho phép ⇒ không gọi Adjudicator nữa, chỉ hạ độ tin cậy.
+      if (round >= maxRounds) break;
+
+      // ---- Vòng sửa: bổ sung nguồn (qua toolbox) rồi gọi lại Adjudicator ----
+      let nextSnapshot = activeSnapshot;
+      if (wantsMore) {
+        const extra = this.toolbox.fetch(
+          args.snapshot,
+          critique.requestMoreSources,
+        );
+        args.notes.push(...extra.diagnostics);
+        const fresh = extra.accepted.filter((id) => !accepted.includes(id));
+        if (fresh.length > 0) {
+          accepted = [...accepted, ...fresh];
+          // `restrict` trên snapshot ĐẦY ĐỦ: nguồn cũ + nguồn mới + nguồn cốt lõi.
+          nextSnapshot = this.toolbox.restrict(args.snapshot, accepted);
+          args.notes.push(
+            `Critic xin thêm nguồn: ${fresh.join(", ")} — đã bổ sung ở vòng ${round + 1}.`,
+          );
+        } else {
+          args.notes.push(
+            `Critic xin thêm nguồn (${critique.requestMoreSources.join(", ")}) nhưng không có nguồn mới nào đọc được — giữ dữ liệu vòng ${round}.`,
+          );
+        }
+      }
+
+      const focus: AdjudicatorFocus = {
+        points: critique.issues.map((issue) => issue.detail),
+        note: critique.confidenceNote || null,
+        round: round + 1,
+      };
+
+      const nextRound = round + 1;
+      const adj = await this.callAdjudicator({
+        llm: args.adjudicatorLlm,
+        snapshot: nextSnapshot,
+        imageFindings: args.imageFindings,
+        unreadableImages: args.unreadableImages,
+        focus,
+      });
+      if (adj.blocked || !adj.response) {
+        // Vòng sửa không được gửi đi vì prompt còn PII ⇒ giữ bản nháp vòng trước
+        // (đã ẩn danh, đã chuẩn hoá) thay vì kết luận dựa trên dữ liệu chưa an toàn.
+        const blockedNote = this.adjudicatorBlockedNote(
+          adj.violations,
+          adj.provider,
+        );
+        this.traceStep(args.recorder, {
+          agentId: "ADJUDICATOR",
+          round: nextRound,
+          provider: adj.provider,
+          model: adj.model,
+          status: "BLOCKED",
+          durationMs: adj.durationMs,
+          promptChars: adj.promptChars,
+          outputChars: 0,
+          digestInput: {
+            caseNumber: args.snapshot.case.caseNumber,
+            round: nextRound,
+            sourcesRead: nextSnapshot.sources
+              .filter((s) => s.available === true)
+              .map((s) => s.id),
+            focus,
+          },
+          output: null,
+          warnings: [blockedNote],
+        });
+        args.notes.push(
+          `${blockedNote} Giữ bản nháp vòng ${round} — không mở vòng ${nextRound}.`,
+        );
+        break;
+      }
+      this.traceStep(args.recorder, {
+        agentId: "ADJUDICATOR",
+        round: nextRound,
+        provider: args.adjudicatorLlm.provider,
+        model: adj.response.model,
+        status: "OK",
+        durationMs: adj.durationMs,
+        promptChars: adj.promptChars,
+        outputChars: adj.response.rawText?.length ?? 0,
+        digestInput: {
+          caseNumber: args.snapshot.case.caseNumber,
+          round: nextRound,
+          sourcesRead: nextSnapshot.sources
+            .filter((s) => s.available === true)
+            .map((s) => s.id),
+          focus,
+        },
+        output: adj.response.data,
+        warnings: adj.response.notes ?? [],
+        usage: adj.response.usage,
+      });
+      args.notes.push(...(adj.response.notes ?? []));
+
+      normalized = this.normalize(
+        this.mergeImageFindings(adj.response.data, args.imageFindings),
+        args.snapshot,
+        args.imagesUsed,
+      );
+      activeSnapshot = nextSnapshot;
+      model = adj.response.model;
+      usage = sumUsage(usage, adj.response.usage);
+      rounds = nextRound;
+      lastCritique = null;
+    }
+
+    // Critic vòng cuối vẫn chưa đồng thuận ⇒ hạ độ tin cậy để admin thấy rõ mức
+    // độ chắc chắn thật, thay vì giữ con số tự tin của Adjudicator.
+    if (
+      lastCritique &&
+      lastCritique.agreement === "REVISE" &&
+      lastCritique.issues.length > 0
+    ) {
+      const penalty = Math.min(
+        CRITIC_PENALTY_MAX,
+        CRITIC_PENALTY_PER_ISSUE * lastCritique.issues.length,
+      );
+      // Làm tròn 2 chữ số: 0.8 − 2×0.05 ra 0.7000000000000001 do dấu phẩy động,
+      // mà con số này hiển thị thẳng cho admin.
+      const capped =
+        Math.round(
+          Math.max(CRITIC_CONFIDENCE_FLOOR, normalized.confidence - penalty) *
+            100,
+        ) / 100;
+      if (capped < normalized.confidence) {
+        args.notes.push(
+          `Critic chưa đồng thuận sau ${rounds} vòng (${lastCritique.issues.length} vấn đề) — hạ độ tin cậy từ ${Math.round(normalized.confidence * 100)}% xuống ${Math.round(capped * 100)}%.`,
+        );
+        normalized = { ...normalized, confidence: capped };
+      }
+    }
+
+    return { activeSnapshot, normalized, model, usage, rounds };
   }
 
   /**

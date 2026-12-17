@@ -1,11 +1,12 @@
 import { createHmac } from "crypto";
 import {
+  findPiiHits,
   isBlockedKey,
   idPrefixForKey,
   NO_TEXT_SCRUB_KEYS,
   normalizeKey,
   PiiMode,
-  PII_TEXT_PATTERNS,
+  piiReplacement,
 } from "./pii-policy";
 
 /** Trạng thái ẩn danh trong một lần dựng ngữ cảnh (đếm để báo cáo, không lưu giá trị). */
@@ -64,22 +65,33 @@ export function pseudonym(
   return token;
 }
 
-/** Ẩn PII trong một chuỗi tự do (SĐT, email, CCCD, số tài khoản). */
+/**
+ * Ẩn PII trong một chuỗi tự do (SĐT, email, CCCD, số tài khoản).
+ *
+ * Dùng `findPiiHits()` — cùng nguồn với chốt `assertPromptPiiFree` — để một
+ * đoạn số nằm trong token kỹ thuật (UUID/hex) không bị cắt nát ở đây nhưng lại
+ * bị coi là PII ở chốt trước khi gọi model.
+ */
 export function redactText(text: string, ctx: PiiContext): string {
   if (!text || typeof text !== "string") return text;
-  let result = text;
-  for (const rule of PII_TEXT_PATTERNS) {
-    rule.pattern.lastIndex = 0;
-    const matches = result.match(rule.pattern);
-    if (!matches || matches.length === 0) continue;
-    ctx.fields += matches.length;
-    ctx.kinds.add(rule.kind);
-    if (ctx.mode === "enforce") {
-      rule.pattern.lastIndex = 0;
-      result = result.replace(rule.pattern, rule.replacement);
-    }
+  const hits = findPiiHits(text);
+  if (hits.length === 0) return text;
+
+  ctx.fields += hits.length;
+  for (const hit of hits) ctx.kinds.add(hit.kind);
+  if (ctx.mode !== "enforce") return text;
+
+  // Thay từ trái sang phải trên chuỗi gốc; match chồng lấn (nếu có) bị bỏ để
+  // không ghép hai placeholder đè lên nhau.
+  const ordered = [...hits].sort((a, b) => a.start - b.start || b.end - a.end);
+  let result = "";
+  let cursor = 0;
+  for (const hit of ordered) {
+    if (hit.start < cursor) continue;
+    result += text.slice(cursor, hit.start) + piiReplacement(hit.kind);
+    cursor = hit.end;
   }
-  return result;
+  return result + text.slice(cursor);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

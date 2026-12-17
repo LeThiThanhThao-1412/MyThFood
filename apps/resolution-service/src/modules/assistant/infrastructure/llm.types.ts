@@ -111,3 +111,27 @@ export interface AssistantLlmClient {
 
 /** Token DI: `AssistantModule` cắm client tương ứng với `AI_PROVIDER`. */
 export const ASSISTANT_LLM = "ASSISTANT_LLM_CLIENT";
+
+/**
+ * Token DI cho client LLM của các tác nhân **văn bản** (EvidencePlanner /
+ * Adjudicator / Critic).
+ *
+ * Mặc định là DeepSeek (`AI_TEXT_PROVIDER=deepseek`); thiếu `DEEPSEEK_API_KEY`
+ * hoặc đặt `AI_TEXT_PROVIDER=glm` thì lùi về client vision hiện hành (GLM /
+ * Gemini). Ảnh bằng chứng **luôn** đi qua `ASSISTANT_LLM`, không đi qua token này.
+ */
+export const ASSISTANT_TEXT_LLM = "ASSISTANT_TEXT_LLM_CLIENT";
+
+/**
+ * Vì sao tác nhân văn bản **không** chạy trên DeepSeek (hiển thị ở `/assistant/health`).
+ *
+ * - `null`: đang dùng DeepSeek bình thường.
+ * - `MISSING_DEEPSEEK_API_KEY`: thiếu key ⇒ tự lùi về provider vision (GLM/Gemini).
+ * - `TEXT_PROVIDER_GLM`: cấu hình chủ động chọn `glm`/`gemini` cho đường chữ.
+ * - `UNSUPPORTED_PROVIDER`: `AI_TEXT_PROVIDER` là giá trị lạ ⇒ lùi về provider vision.
+ */
+export type TextLlmFallbackReason =
+  | "MISSING_DEEPSEEK_API_KEY"
+  | "TEXT_PROVIDER_GLM"
+  | "UNSUPPORTED_PROVIDER"
+  | null;

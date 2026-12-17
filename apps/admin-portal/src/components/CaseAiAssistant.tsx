@@ -9,10 +9,13 @@ import {
 } from "react";
 import { resolutionApi } from "@mythfood/api-client";
 import type {
+  AiAgentStep,
+  AiAgentTranscript,
   AiDecisionOutcome,
   AiImageReadStatus,
   AiSideImageAnalysis,
   AssistantHealth,
+  CaseAiAgentStepsView,
   CaseAiAnalysisRecord,
   CaseAiAutoStatus,
   CaseAiContext,
@@ -72,7 +75,7 @@ const SEVERITY_LABEL: Record<string, string> = {
   CRITICAL: "Nghiêm trọng",
 };
 
-/** Kết luận của máy đếm món (code chấm, không phải model tự phán). */
+/** Kết luận của phép đếm món tự động (đối chiếu số phần, không phải AI tự phán). */
 const INVENTORY_VERDICT_LABEL: Record<string, string> = {
   MATCH: "✅ đủ món",
   MISSING: "❌ thiếu món",
@@ -80,11 +83,11 @@ const INVENTORY_VERDICT_LABEL: Record<string, string> = {
   UNCLEAR: "❔ chưa rõ",
 };
 
-/** Code có tự duyệt/tự bác được không — admin biết mức độ tin của kết luận máy. */
+/** Hệ thống có tự duyệt/tự bác được không — admin biết mức độ tin của kết quả đối chiếu. */
 const MATCH_DECISION_LABEL: Record<string, string> = {
-  AUTO_APPROVE: "✅ Máy chấm: tự duyệt được",
-  AUTO_REJECT: "❌ Máy chấm: tự bác được",
-  NEEDS_REVIEW: "👀 Máy chấm: cần admin xem",
+  AUTO_APPROVE: "✅ Đối chiếu ảnh: đủ căn cứ tự duyệt",
+  AUTO_REJECT: "❌ Đối chiếu ảnh: đủ căn cứ tự bác",
+  NEEDS_REVIEW: "👀 Đối chiếu ảnh: cần admin xem",
 };
 
 const IMAGE_SUPPORT_LABEL: Record<string, string> = {
@@ -107,10 +110,10 @@ const IMAGE_SUPPORT_TONE: Record<string, string> = {
  * `OK`/`NO_IMAGES` không hiện banner (không có gì để báo).
  */
 const IMAGE_READ_TITLE: Partial<Record<AiImageReadStatus, string>> = {
-  VISION_OVERLOADED: "⏳ Model đọc ảnh đang quá tải — chưa phân tích được ảnh",
-  VISION_DISABLED: "⚠️ Chưa bật model đọc ảnh",
-  VISION_ERROR: "⚠️ Model đọc ảnh lỗi — chưa phân tích được ảnh",
-  DOWNLOAD_FAILED: "⚠️ Không tải được ảnh bằng chứng để gửi AI",
+  VISION_OVERLOADED: "⏳ Trợ lý AI đang quá tải — chưa phân tích được ảnh",
+  VISION_DISABLED: "⚠️ Chưa bật chức năng đọc ảnh bằng AI",
+  VISION_ERROR: "⚠️ Trợ lý AI gặp lỗi khi đọc ảnh — chưa phân tích được ảnh",
+  DOWNLOAD_FAILED: "⚠️ Không tải được ảnh bằng chứng để AI xem",
 };
 
 const IMAGE_READ_TONE: Partial<Record<AiImageReadStatus, string>> = {
@@ -118,6 +121,22 @@ const IMAGE_READ_TONE: Partial<Record<AiImageReadStatus, string>> = {
   DOWNLOAD_FAILED: "bg-red-50 border-red-200 text-red-700",
   VISION_DISABLED: "bg-orange-50 border-orange-200 text-orange-800",
   VISION_ERROR: "bg-orange-50 border-orange-200 text-orange-800",
+};
+
+/**
+ * Việc người dùng nên làm theo từng trạng thái đọc ảnh.
+ *
+ * Backend có trả `hint` nhưng đó là hướng dẫn cho kỹ thuật (tên biến cấu hình,
+ * tên mô hình, khởi động lại service) — panel thay bằng câu nghiệp vụ.
+ */
+const IMAGE_READ_HINT: Partial<Record<AiImageReadStatus, string>> = {
+  VISION_OVERLOADED:
+    "Trợ lý AI đang bận — đợi ít phút rồi bấm “↻ Phân tích lại”.",
+  VISION_DISABLED:
+    "Chức năng đọc ảnh bằng AI chưa được bật — báo quản trị hệ thống.",
+  VISION_ERROR:
+    "Bấm “↻ Phân tích lại”; nếu vẫn lỗi, báo quản trị hệ thống kiểm tra.",
+  DOWNLOAD_FAILED: "Báo quản trị hệ thống kiểm tra.",
 };
 
 /** Mức đóng góp của một phát hiện chi tiết. */
@@ -153,19 +172,36 @@ const CASE_STATUS_LABEL: Record<string, string> = {
   CLOSED: "Đã đóng",
 };
 
-/** Mức ẩn danh PII đang bật (`AI_PII_MODE`). */
-const PII_MODE_LABEL: Record<string, string> = {
-  off: "tắt",
-  shadow: "chỉ ghi nhận, chưa ẩn",
-  enforce: "đang ẩn",
+/** Tên tiếng Việt của từng bước AI thực hiện (thuần nghiệp vụ, không nêu tên công nghệ). */
+const AGENT_LABEL: Record<string, string> = {
+  PLANNER: "🧭 Chọn dữ liệu cần kiểm tra",
+  IMAGE_READER: "📷 Đọc ảnh bằng chứng",
+  PAIR_COMPARATOR: "🖼️ So ảnh món chuẩn với ảnh khách chụp",
+  ADJUDICATOR: "⚖️ Phân tích chính",
+  CRITIC: "🔍 Kiểm tra chéo (phản biện)",
+};
+
+/** Trạng thái một bước xử lý (`AiAgentStepStatus`) — nói bằng lời người làm nghiệp vụ đọc được. */
+const AGENT_STATUS_LABEL: Record<string, string> = {
+  OK: "xong",
+  FAILED: "lỗi",
+  SKIPPED: "bỏ qua",
+  BLOCKED: "dừng vì còn thông tin cá nhân chưa che",
+};
+
+const AGENT_STATUS_TONE: Record<string, string> = {
+  OK: "bg-green-100 text-green-700",
+  FAILED: "bg-red-100 text-red-700",
+  SKIPPED: "bg-gray-100 text-gray-600",
+  BLOCKED: "bg-amber-100 text-amber-700",
 };
 
 /**
  * Mã nguồn dữ liệu (D1..D19) → tên ngắn tiếng Việt.
  *
  * AI được dặn trích mã nguồn (D1, D15...) để truy vết, nhưng admin đọc "D15"
- * thì không biết đó là dữ liệu gì. Panel thay mã bằng tên ngắn ngay trong câu,
- * vẫn giữ mã trong ngoặc để đối chiếu được với mục "Nguồn dữ liệu".
+ * thì không biết đó là dữ liệu gì. Panel thay hẳn mã bằng tên ngắn — mã nội bộ
+ * chỉ dành cho kỹ thuật, không hiển thị cho người làm nghiệp vụ.
  */
 const SOURCE_NAME: Record<string, string> = {
   D1: "chi tiết đơn hàng",
@@ -192,19 +228,12 @@ const SOURCE_NAME: Record<string, string> = {
 /**
  * Thay mã nguồn trong câu do AI viết bằng tên dễ hiểu.
  *
- * Mỗi mã chỉ mở rộng ở lần xuất hiện ĐẦU TIÊN trong cùng một đoạn — câu nhắc
- * lại mã đó vẫn ngắn, không bị lặp phần giải thích.
+ * Mã nội bộ (D1, D15…) không hiện ra với người làm nghiệp vụ: mọi lần xuất hiện
+ * đều được thay bằng tên nguồn dữ liệu bằng tiếng Việt.
  */
 function humanizeSources(text: string): string {
   if (!text) return text;
-  const explained = new Set<string>();
-  return text.replace(/\bD(\d{1,2})\b/g, (code) => {
-    const name = SOURCE_NAME[code];
-    if (!name) return code;
-    if (explained.has(code)) return code;
-    explained.add(code);
-    return `${name} (${code})`;
-  });
+  return text.replace(/\bD(\d{1,2})\b/g, (code) => SOURCE_NAME[code] ?? code);
 }
 
 /** Độ tự tin 0–100 → mức bằng chữ, để admin khỏi phải tự đoán ngưỡng. */
@@ -215,14 +244,142 @@ function confidenceLevel(value: number): string {
 }
 
 /**
- * Dòng "D5 · Đánh giá của đơn" (backend dựng) → "Đánh giá của đơn (D5)".
+ * Dòng "D5 · Đánh giá của đơn" (backend dựng) → "Đánh giá của đơn".
  *
- * Danh sách nguồn ở mục cảnh báo / thông số kỹ thuật được backend trả dưới dạng
- * `mã · tên`; đảo lại để admin đọc được nội dung trước, mã chỉ để tra cứu.
+ * Danh sách nguồn ở mục cảnh báo được backend trả dưới dạng `mã · tên`; panel
+ * chỉ hiển thị phần tên để người nghiệp vụ đọc được.
  */
 function humanizeSourceLine(line: string): string {
   const match = /^(D\d{1,2})\s*·\s*(.+)$/.exec(line);
-  return match ? `${match[2]} (${match[1]})` : line;
+  return match ? match[2] : line;
+}
+
+/**
+ * Đổi thông báo lỗi kỹ thuật từ backend thành câu nghiệp vụ hiểu được.
+ *
+ * Người duyệt hồ sơ không cần biết lớp ẩn danh, tên bước xử lý hay tên biến cấu
+ * hình — chỉ cần biết việc gì đang chặn và cần làm gì tiếp theo. Chi tiết gốc
+ * vẫn nằm trong log của hệ thống để kỹ thuật tra cứu.
+ */
+function friendlyError(message: string | undefined, fallback: string): string {
+  const raw = (message ?? "").trim();
+  if (!raw) return fallback;
+  if (/Chặn gọi ADJUDICATOR|AI_PII_MODE|\bPII\b/i.test(raw)) {
+    return "Chưa thể phân tích: hồ sơ còn thông tin cá nhân chưa được che. Vui lòng báo quản trị hệ thống kiểm tra.";
+  }
+  if (
+    /AI_ASSISTANT_ENABLED|AI_PROVIDER|AI_TEXT_PROVIDER|API key|apiKey/i.test(
+      raw,
+    )
+  ) {
+    return "Trợ lý AI chưa sẵn sàng cho hệ thống này. Vui lòng báo quản trị hệ thống.";
+  }
+  return raw;
+}
+
+/**
+ * Lý do ảnh không gửi được cho AI — backend trả chuỗi kỹ thuật (URL, HTTP 404,
+ * dung lượng…), panel chỉ giữ lại ý chính người nghiệp vụ hiểu được.
+ */
+function friendlySkipReason(reason: string): string {
+  if (/dung lượng|\bMB\b|bytes|quá lớn|size/i.test(reason)) {
+    return "ảnh vượt giới hạn dung lượng";
+  }
+  if (/định dạng|content-type|mime|heic|heif|không phải ảnh/i.test(reason)) {
+    return "định dạng ảnh không hỗ trợ";
+  }
+  return "không tải được ảnh";
+}
+
+/** "Đánh giá của đơn — Không có bản ghi nào" → "Đánh giá của đơn". */
+function sourceNameOnly(line: string): string {
+  return humanizeSourceLine(line).split(" — ")[0].trim();
+}
+
+/** Câu cảnh báo ảnh không tải được — dùng chung để lọc trùng với chẩn đoán ảnh. */
+const IMAGE_DOWNLOAD_WARNING =
+  "Một số ảnh trong hồ sơ chưa tải được để AI xem.";
+
+/**
+ * Rút gọn một cảnh báo của AI thành một câu nghiệp vụ ngắn (hoặc bỏ đi).
+ *
+ * `suggestion.warnings` là nhật ký chẩn đoán của backend: có tên bước xử lý
+ * (Planner, Critic, EvidencePlanner), tên biến cấu hình, URL ảnh lỗi kèm mã
+ * lỗi mạng, số token/ký tự… Người duyệt hồ sơ chỉ cần biết ý chính nên mỗi
+ * nhóm được quy về một câu vắn tắt; cảnh báo thuần kỹ thuật (chuẩn hoá dữ
+ * liệu, cắt bớt câu chữ, hạn mức nội bộ) trả `null` để không hiện.
+ */
+function shortWarning(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+
+  // Hết dữ liệu cá nhân chưa che ⇒ dừng bước xử lý: đây là điều người duyệt
+  // cần biết (bản phân tích có thể chưa được kiểm tra chéo).
+  if (/Chặn gọi ADJUDICATOR|AI_PII_MODE|\bPII\b/i.test(text)) {
+    return "Chưa chạy được bước kiểm tra sau vì hồ sơ còn thông tin cá nhân chưa được che — báo quản trị hệ thống.";
+  }
+  // Chưa so được ảnh mẫu món: xét trước nhóm "bỏ bớt cho gọn" vì câu của
+  // backend mở đầu bằng "Bỏ N cặp ảnh vì vượt ngân sách…" (vẫn là tin cần biết).
+  if (/Không đọc được cặp ảnh|AI_PAIRWISE_BUDGET_MS/i.test(text)) {
+    return "Chưa so được hết ảnh mẫu món với ảnh khách chụp.";
+  }
+  // Thuần kỹ thuật: cắt bớt câu chữ, chuẩn hoá trường dữ liệu, hạn mức nội bộ.
+  if (
+    /quá dài — đã cắt|không hợp lệ|^Bỏ |^Cắt |^Model đề xuất|^confidence không phải số|\[image-match|^Không ghi đè kết luận|^Chấm lại ảnh|^Critic xin thêm nguồn/i.test(
+      text,
+    )
+  ) {
+    return null;
+  }
+
+  // Kiểm tra theo tiền tố bước xử lý TRƯỚC: nội dung Critic/Planner có thể
+  // nhắc tới "ảnh", "không tải được"… nên nếu xét ảnh trước sẽ phân loại sai.
+  if (/hạ độ tin cậy/i.test(text)) {
+    const match = /xuống (\d+)%/.exec(text);
+    return match
+      ? `Sau kiểm tra chéo, AI hạ độ tin cậy xuống ${match[1]}%.`
+      : "Sau kiểm tra chéo, AI hạ độ tin cậy của bản phân tích.";
+  }
+  if (/^Planner không đọc được/i.test(text)) {
+    const match =
+      /^Planner không đọc được (\d+) nguồn(?: \([^)]*\))?:\s*([^.]+)\./.exec(
+        text,
+      );
+    return match
+      ? `AI chưa đọc được ${match[1]} nguồn dữ liệu (${match[2].split(" — ")[0].trim()}).`
+      : "AI chưa đọc được một số nguồn dữ liệu trong hồ sơ.";
+  }
+  if (/^Critic không trả được ý kiến/i.test(text)) {
+    return "Lượt kiểm tra chéo của AI không chạy được — bản phân tích chỉ dựa trên một lượt đọc.";
+  }
+  if (/^Critic/i.test(text)) {
+    return "Lượt kiểm tra chéo của AI chưa đồng ý hoàn toàn — nên xem lại kỹ trước khi duyệt.";
+  }
+  if (/^EvidencePlanner/i.test(text)) {
+    return "AI đã đọc các nguồn dữ liệu cần thiết cho vụ việc.";
+  }
+
+  if (/ảnh chuẩn món|Ngân sách ảnh|không đính kèm được ảnh/i.test(text)) {
+    return "AI chưa xem được ảnh mẫu món để đối chiếu.";
+  }
+  if (
+    /không tải được|Không đọc được \d+ ảnh|Model vision không dùng được/i.test(
+      text,
+    )
+  ) {
+    return IMAGE_DOWNLOAD_WARNING;
+  }
+  if (/Bằng chứng mâu thuẫn/i.test(text)) {
+    return "Bằng chứng mâu thuẫn — AI đã hạ mức kết luận để admin xem lại.";
+  }
+  if (/không nằm trong vụ việc/i.test(text)) {
+    return "Bên bị quy lỗi không nằm trong phạm vi khiếu nại — cần xem lại.";
+  }
+  if (/ảnh của chính bên khiếu nại mâu thuẫn/i.test(text)) {
+    return "Ảnh của bên khiếu nại mâu thuẫn với lời khai.";
+  }
+
+  return null;
 }
 
 /**
@@ -426,7 +583,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
       .catch((e: any) => {
         if (!alive) return;
         setAnalysisState("error");
-        setError(e?.message || "Không đọc được bản phân tích AI");
+        setError(friendlyError(e?.message, "Không đọc được bản phân tích AI"));
       });
 
     return () => {
@@ -445,7 +602,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
       setAnalysisState("ready");
       setAutoRunning(false);
     } catch (e: any) {
-      setError(e?.message || "Không gọi được trợ lý AI");
+      setError(friendlyError(e?.message, "Không gọi được trợ lý AI"));
     } finally {
       setManualLoading(false);
     }
@@ -466,7 +623,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
         if (result?.outcome) setOutcome(result.outcome);
         setReviewNote("");
       } catch (e: any) {
-        setError(e?.message || "Không lưu được quyết định duyệt");
+        setError(friendlyError(e?.message, "Không lưu được quyết định duyệt"));
       } finally {
         setReviewing(false);
       }
@@ -485,7 +642,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
       const res = await resolutionApi.getCaseAiContext(caseId);
       setContext(res?.data ?? null);
     } catch (e: any) {
-      setError(e?.message || "Không tải được dữ liệu ngữ cảnh");
+      setError(friendlyError(e?.message, "Không tải được dữ liệu ngữ cảnh"));
     } finally {
       setContextLoading(false);
     }
@@ -520,7 +677,9 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
           </p>
           <p className="text-[11px] text-gray-500">
             AI đọc hồ sơ &amp; đề xuất — admin xem qua rồi duyệt.
-            {health?.model ? ` · ${health.provider}/${health.model}` : ""}
+            {health?.multiAgent
+              ? ` · AI kiểm tra chéo tối đa ${health.agentRounds ?? 2} vòng`
+              : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -532,8 +691,8 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
             {contextLoading
               ? "Đang tải..."
               : context
-                ? "Ẩn dữ liệu AI nhận"
-                : "Xem dữ liệu AI nhận"}
+                ? "Ẩn dữ liệu AI đã đọc"
+                : "Xem dữ liệu AI đã đọc"}
           </button>
           <button
             onClick={runAnalysis}
@@ -541,7 +700,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
             title={
               canAnalyze
                 ? "Chạy lại phân tích cho vụ việc này"
-                : "Cần bật AI_ASSISTANT_ENABLED=true và key của provider"
+                : "Trợ lý AI chưa được bật cho hệ thống này — liên hệ quản trị hệ thống."
             }
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -551,32 +710,40 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
       </div>
 
       {healthState === "loading" && (
-        <p className="text-[11px] text-gray-500">Đang kiểm tra cấu hình...</p>
+        <p className="text-[11px] text-gray-500">Đang kiểm tra trợ lý AI...</p>
       )}
 
       {healthState === "error" && (
         <p className="text-[11px] text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-2 py-1">
-          Không đọc được cấu hình trợ lý AI — kiểm tra resolution-service rồi
-          tải lại trang.
+          Chưa kết nối được với trợ lý AI — vui lòng tải lại trang. Nếu vẫn
+          không được, báo quản trị hệ thống.
         </p>
       )}
 
       {healthState === "ready" && !health?.enabled && (
         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
-          Trợ lý AI đang tắt: cần đặt <b>AI_ASSISTANT_ENABLED=true</b> cho
-          resolution-service.
+          Trợ lý AI đang tắt cho hệ thống này. Liên hệ quản trị hệ thống nếu cần
+          bật để phân tích vụ việc.
         </p>
       )}
 
       {healthState === "ready" && health?.enabled && !health?.hasApiKey && (
         <p className="text-[11px] text-red-700 bg-red-50 border border-red-100 rounded-lg px-2 py-1">
-          Thiếu <b>{health?.apiKeyEnv ?? "API key"}</b> cho provider{" "}
-          <b>{health?.provider ?? "—"}</b> — thêm biến này vào <code>.env</code>{" "}
-          rồi khởi động lại resolution-service (Docker:{" "}
-          <code>docker compose up -d --force-recreate resolution-service</code>
-          ).
+          Trợ lý AI chưa được cấu hình để phân tích. Liên hệ quản trị hệ thống
+          để bổ sung — trong lúc chờ, vụ việc vẫn xử lý thủ công bình thường.
         </p>
       )}
+
+      {healthState === "ready" &&
+        health?.enabled &&
+        health?.multiAgent === false &&
+        health?.textFallbackReason === "MISSING_DEEPSEEK_API_KEY" && (
+          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
+            Trợ lý AI đang chạy ở chế độ cơ bản: mỗi vụ việc chỉ phân tích một
+            lượt, chưa có bước kiểm tra chéo. Liên hệ quản trị hệ thống nếu cần
+            bật chế độ đầy đủ.
+          </p>
+        )}
 
       {error && (
         <p className="text-[11px] text-red-600 bg-red-50 border border-red-100 rounded-lg px-2 py-1">
@@ -634,26 +801,19 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
             {auto?.status === "RUNNING"
               ? " AI đang phân tích (chạy nền) — chờ thêm rồi tải lại."
               : auto?.status === "FAILED"
-                ? " Lượt tự phân tích gần nhất bị lỗi — bấm “Phân tích lại”."
+                ? " Lượt tự phân tích gần nhất không thành công — bấm “↻ Phân tích lại” để thử lại."
                 : health?.autoAnalyze
                   ? canAnalyze
-                    ? " AI sẽ tự phân tích khi có khiếu nại mới, hoặc bấm “Phân tích lại”."
-                    : " Bật trợ lý AI để phân tích."
-                  : " Tự phân tích đang tắt (AI_AUTO_ANALYZE=false) — bấm “Phân tích lại”."}
+                    ? " AI sẽ tự phân tích khi có khiếu nại mới, hoặc bấm “↻ Phân tích lại”."
+                    : " Trợ lý AI chưa được bật cho hệ thống này."
+                  : " Hệ thống đang tắt tự phân tích — bấm “↻ Phân tích lại” khi cần."}
           </p>
-          {auto?.detail && auto.status !== "PENDING" && (
-            <p
-              className={
-                auto.status === "FAILED" ? "text-red-600" : "text-amber-700"
-              }
-            >
-              {auto.status === "FAILED" ? "Lỗi: " : "Ghi chú: "}
-              {auto.detail}
-              {auto.attemptedAt
-                ? ` · lúc ${formatDateTime(auto.attemptedAt)}`
-                : ""}
-            </p>
-          )}
+          {auto?.attemptedAt &&
+            (auto.status === "FAILED" || auto.status === "SKIPPED") && (
+              <p className="text-[10px] text-gray-500">
+                Lần thử gần nhất: {formatDateTime(auto.attemptedAt)}
+              </p>
+            )}
         </div>
       )}
 
@@ -677,6 +837,7 @@ export default function CaseAiAssistant({ caseId }: { caseId: string }) {
             onReject={() => submitReview("REJECTED")}
             onRetry={runAnalysis}
             onNeedContext={ensureContext}
+            traceAvailable={!!health?.multiAgent}
           />
         </>
       )}
@@ -700,6 +861,7 @@ function AnalysisCard({
   onReject,
   onRetry,
   onNeedContext,
+  traceAvailable,
 }: {
   record: CaseAiAnalysisRecord;
   context?: CaseAiContext | null;
@@ -713,6 +875,8 @@ function AnalysisCard({
   onRetry?: () => void;
   /** Nạp ngữ cảnh AI nhận khi admin muốn xem ảnh gốc (không tốn token). */
   onNeedContext?: () => void;
+  /** Tầng đa tác nhân đang bật ⇒ hiện khối vết (kể cả khi payload chưa có transcript). */
+  traceAvailable?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [copiedQuestion, setCopiedQuestion] = useState<string | null>(null);
@@ -745,6 +909,28 @@ function AnalysisCard({
       ? (context?.imageSkipReasons?.find((item) => item.url === proofPhotoUrl)
           ?.reason ?? "")
       : "";
+  /**
+   * Các bước AI đã thực hiện: payload bản phân tích đã có sẵn; chỉ khi bản ghi
+   * cũ/không có thì mới hỏi `GET /assistant/cases/:id/agent-steps` (lười — lúc
+   * admin mở khối, không gọi khi mở panel).
+   */
+  const [stepsView, setStepsView] = useState<CaseAiAgentStepsView | null>(null);
+  const [stepsLoading, setStepsLoading] = useState(false);
+  const [stepsError, setStepsError] = useState("");
+  const transcript = suggestion.agentTranscript ?? null;
+  const loadAgentSteps = useCallback(async () => {
+    if (transcript || stepsView || stepsLoading) return;
+    setStepsLoading(true);
+    setStepsError("");
+    try {
+      const res = await resolutionApi.getCaseAiAgentSteps(record.caseId);
+      setStepsView(res?.data ?? null);
+    } catch (e: any) {
+      setStepsError(friendlyError(e?.message, "Không tải được các bước xử lý"));
+    } finally {
+      setStepsLoading(false);
+    }
+  }, [transcript, stepsView, stepsLoading, record.caseId]);
 
   const copyNote = useCallback(async () => {
     const text = suggestion.suggestedResolutionNote ?? "";
@@ -783,9 +969,10 @@ function AnalysisCard({
   /**
    * Gom MỌI cảnh báo về một khối đặt **trước** phần duyệt.
    *
-   * Trước đây chúng rải ở 6 nơi (chẩn đoán ảnh, độ tự tin, bản ghi cũ, ảnh giao
-   * hàng thiếu lý do, `warnings` bị chôn trong mục kỹ thuật, thiếu nguồn dữ liệu)
-   * nên admin có thể bấm duyệt mà không thấy cảnh báo nào.
+   * Mỗi cảnh báo là MỘT câu vắn tắt bằng ngôn ngữ nghiệp vụ: nhật ký chẩn đoán
+   * của AI (`warnings`) rút gọn qua `shortWarning`, cảnh báo trùng nội dung chỉ
+   * hiện một lần, phần chi tiết kỹ thuật vẫn nằm trong log hệ thống. Người duyệt
+   * chỉ cần biết "có gì đáng lưu ý" trước khi bấm duyệt.
    */
   const alerts: {
     key: string;
@@ -793,23 +980,38 @@ function AnalysisCard({
     text: string;
     retry?: boolean;
   }[] = [];
+  const shownAlerts = new Set<string>();
+  const pushAlert = (alert: {
+    key: string;
+    tone: string;
+    text: string;
+    retry?: boolean;
+  }) => {
+    const text = alert.text.trim();
+    if (!text || shownAlerts.has(text)) return;
+    shownAlerts.add(text);
+    alerts.push({ ...alert, text, key: `${alert.key}-${alerts.length}` });
+  };
 
   const diagnostics = suggestion.imageDiagnostics;
-  if (
+  /** Khối chẩn đoán ảnh đã báo lỗi ⇒ các cảnh báo ảnh khác nói lại chỉ gây trùng. */
+  const imageFailed =
     diagnostics &&
     diagnostics.status !== "OK" &&
-    diagnostics.status !== "NO_IMAGES"
-  ) {
-    alerts.push({
+    diagnostics.status !== "NO_IMAGES";
+
+  if (diagnostics && imageFailed) {
+    pushAlert({
       key: "image-read",
       tone:
         IMAGE_READ_TONE[diagnostics.status] ??
         "bg-amber-50 border-amber-200 text-amber-800",
       text: [
         IMAGE_READ_TITLE[diagnostics.status] ?? "Chưa đọc được ảnh bằng chứng",
-        `Đã gửi ${diagnostics.attached} ảnh, AI đọc được ${diagnostics.analyzed} ảnh.`,
-        diagnostics.detail ? `Lỗi kỹ thuật (${diagnostics.detail}).` : "",
-        diagnostics.hint ? `Cách xử lý: ${diagnostics.hint}` : "",
+        diagnostics.attached > 0
+          ? `Đã gửi ${diagnostics.attached} ảnh, AI xem được ${diagnostics.analyzed} ảnh.`
+          : "",
+        IMAGE_READ_HINT[diagnostics.status] ?? "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -820,7 +1022,7 @@ function AnalysisCard({
   }
 
   if (lowConfidence) {
-    alerts.push({
+    pushAlert({
       key: "confidence",
       tone: "bg-amber-50 border-amber-200 text-amber-800",
       text:
@@ -831,7 +1033,7 @@ function AnalysisCard({
   }
 
   if (!hasImageData) {
-    alerts.push({
+    pushAlert({
       key: "legacy",
       tone: "bg-gray-50 border-gray-200 text-gray-600",
       text: legacyImageAnalysis
@@ -840,63 +1042,71 @@ function AnalysisCard({
     });
   }
 
-  if (proofPhotoUrl && !suggestion.deliveryProof?.analyzed) {
-    alerts.push({
+  // Ảnh giao hàng chưa gửi được cho AI: chỉ báo khi chẩn đoán ảnh không nói thay.
+  if (!imageFailed && proofPhotoUrl && !suggestion.deliveryProof?.analyzed) {
+    pushAlert({
       key: "proof",
       tone: "bg-amber-50 border-amber-200 text-amber-800",
       text: `Ảnh giao hàng có trên hệ thống nhưng chưa gửi được cho AI${
-        proofSkipReason ? ` (lý do: ${proofSkipReason})` : ""
+        proofSkipReason ? ` (${friendlySkipReason(proofSkipReason)})` : ""
       }.`,
     });
   }
 
   if (
+    !imageFailed &&
     hasImageData &&
     suggestion.reporterImages.attached > 0 &&
     suggestion.reporterImages.analyzed === 0
   ) {
-    alerts.push({
+    pushAlert({
       key: "reporter-images",
       tone: "bg-amber-50 border-amber-200 text-amber-800",
-      text: `Khách gửi ${suggestion.reporterImages.attached} ảnh nhưng model chưa đọc được ảnh nào — kết luận về ảnh của khách đang trống.`,
+      text: `Khách gửi ${suggestion.reporterImages.attached} ảnh nhưng AI chưa xem được ảnh nào.`,
     });
   }
 
   if (
+    !imageFailed &&
     context?.imagesAvailable &&
     (context.imagesAvailable.reporter ?? 0) === 0
   ) {
-    alerts.push({
+    pushAlert({
       key: "no-evidence",
       tone: "bg-amber-50 border-amber-200 text-amber-800",
-      text: "Bên khiếu nại không có ảnh bằng chứng nào trong vụ việc — AI chỉ có lời khai và dữ liệu hệ thống.",
+      text: "Bên khiếu nại không có ảnh bằng chứng nào trong vụ việc.",
     });
   }
 
   if (suggestion.evidenceWeight?.reporterSelfContradiction) {
-    alerts.push({
+    pushAlert({
       key: "self-contradiction",
       tone: "bg-red-50 border-red-200 text-red-700",
       text: "Ảnh của bên khiếu nại mâu thuẫn với lời khai của chính họ.",
     });
   }
 
-  for (const [index, warning] of (suggestion.warnings ?? []).entries()) {
-    alerts.push({
-      key: `warning-${index}`,
+  for (const warning of suggestion.warnings ?? []) {
+    const text = shortWarning(warning);
+    if (!text) continue;
+    // Chẩn đoán ảnh đã nói "không tải được ảnh" rồi ⇒ không nhắc lại lần nữa.
+    if (imageFailed && text === IMAGE_DOWNLOAD_WARNING) continue;
+    pushAlert({
+      key: "warning",
       tone: "bg-amber-50 border-amber-200 text-amber-800",
-      text: warning,
+      text,
     });
   }
 
   if ((suggestion.sourcesMissing ?? []).length > 0) {
-    alerts.push({
+    const missing = suggestion.sourcesMissing;
+    pushAlert({
       key: "sources-missing",
       tone: "bg-gray-50 border-gray-200 text-gray-600",
-      text: `Thiếu ${suggestion.sourcesMissing.length} nguồn dữ liệu: ${suggestion.sourcesMissing
+      text: `Thiếu ${missing.length} nguồn dữ liệu: ${missing
         .slice(0, 3)
-        .map(humanizeSourceLine)
-        .join("; ")}${suggestion.sourcesMissing.length > 3 ? "…" : ""}`,
+        .map(sourceNameOnly)
+        .join(", ")}${missing.length > 3 ? ", …" : ""}`,
     });
   }
 
@@ -970,9 +1180,7 @@ function AnalysisCard({
               ? "AI tự phân tích"
               : "Admin bấm phân tích"}
           </Chip>
-          <span>
-            {suggestion.model} · {formatDateTime(record.createdAt)}
-          </span>
+          <span>Phân tích lúc {formatDateTime(record.createdAt)}</span>
           {suggestion.imagesAnalyzed > 0 && (
             <span>· đã đọc {suggestion.imagesAnalyzed} ảnh</span>
           )}
@@ -1085,7 +1293,7 @@ function AnalysisCard({
                     )}
                     {proofSkipReason && (
                       <p className="text-[10px] text-amber-700">
-                        Lý do chưa gửi AI: {proofSkipReason}
+                        Lý do chưa gửi AI: {friendlySkipReason(proofSkipReason)}
                       </p>
                     )}
                   </div>
@@ -1116,8 +1324,8 @@ function AnalysisCard({
 
             {(suggestion.menuImagesAnalyzed ?? 0) > 0 && (
               <p className="text-[11px] text-gray-600">
-                🍽️ Đã gửi <b>{suggestion.menuImagesAnalyzed}</b> ảnh chuẩn món
-                từ thực đơn để đối chiếu với ảnh khách chụp.
+                🍽️ Đã gửi <b>{suggestion.menuImagesAnalyzed}</b> ảnh mẫu món
+                trong thực đơn để đối chiếu với ảnh khách chụp.
               </p>
             )}
 
@@ -1129,7 +1337,7 @@ function AnalysisCard({
               >
                 {contextLoading
                   ? "Đang tải ảnh gốc..."
-                  : "🖼️ Tải ảnh gốc AI đã nhận (không tốn token)"}
+                  : "🖼️ Xem ảnh gốc AI đã nhận"}
               </button>
             )}
           </div>
@@ -1303,7 +1511,7 @@ function AnalysisCard({
         (suggestion.timelineHighlights?.length ?? 0) > 0) && (
         <details className="text-[12px] text-gray-600">
           <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-            🔧 Lý luận chi tiết của AI (nguồn &amp; mốc thời gian)
+            🔎 Lý luận chi tiết của AI (nguồn &amp; mốc thời gian)
           </summary>
           <div className="mt-2 space-y-2">
             {(suggestion.detailedFindings?.length ?? 0) > 0 && (
@@ -1339,10 +1547,7 @@ function AnalysisCard({
                       {finding.interpretation}
                     </p>
                     <p className="text-[10px] text-gray-400">
-                      Nguồn:{" "}
-                      {SOURCE_NAME[finding.source]
-                        ? `${SOURCE_NAME[finding.source]} (${finding.source})`
-                        : finding.source}
+                      Nguồn: {SOURCE_NAME[finding.source] ?? finding.source}
                     </p>
                   </div>
                 ))}
@@ -1405,8 +1610,7 @@ function AnalysisCard({
                 <ul className="list-disc pl-4">
                   {suggestion.sourceAssessment!.map((item, index) => (
                     <li key={`source-${index}`}>
-                      <b>{SOURCE_NAME[item.sourceId] ?? item.sourceId}</b>{" "}
-                      <span className="text-gray-400">({item.sourceId})</span> ·{" "}
+                      <b>{SOURCE_NAME[item.sourceId] ?? "Dữ liệu vụ việc"}</b>{" "}
                       <span
                         className={
                           item.status === "USED"
@@ -1432,7 +1636,7 @@ function AnalysisCard({
 
       <details className="text-[11px] text-gray-500">
         <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-          🔧 Nguồn dữ liệu &amp; thông số kỹ thuật (món, PII, token)
+          🔎 Dữ liệu AI đã đối chiếu
         </summary>
         <div className="mt-1 space-y-1">
           {context?.menuItems && context.menuItems.length > 0 && (
@@ -1446,7 +1650,7 @@ function AnalysisCard({
                     {formatVnd(item.orderUnitPrice ?? 0)}
                     {item.priceMismatch ? " · ⚠ lệch giá" : ""}
                     {item.isAvailable === false ? " · hết hàng" : ""}
-                    {item.imageUrl ? " · có ảnh chuẩn" : " · không có ảnh"}
+                    {item.imageUrl ? " · có ảnh mẫu" : " · không có ảnh"}
                   </li>
                 ))}
               </ul>
@@ -1454,55 +1658,21 @@ function AnalysisCard({
           )}
           {context?.imagesAvailable && (
             <p>
-              <span className="font-semibold text-indigo-600">Ảnh có sẵn:</span>{" "}
-              ảnh giao hàng {context.imagesAvailable.deliveryProof ?? 0} · ảnh
-              chuẩn món {context.imagesAvailable.menuReference ?? 0} · ảnh khách
-              gửi {context.imagesAvailable.reporter ?? 0} · ảnh quán gửi{" "}
+              <span className="font-semibold text-indigo-600">
+                Ảnh trong hồ sơ:
+              </span>{" "}
+              giao hàng {context.imagesAvailable.deliveryProof ?? 0} · mẫu món{" "}
+              {context.imagesAvailable.menuReference ?? 0} · khách gửi{" "}
+              {context.imagesAvailable.reporter ?? 0} · quán gửi{" "}
               {context.imagesAvailable.respondent ?? 0} · ảnh đánh giá{" "}
               {context.imagesAvailable.review ?? 0}
-              {context.imagesAttached === 0
-                ? " (chưa tải — bấm “Xem ngữ cảnh”/“Phân tích lại” để gửi cho AI)"
-                : ` · đã gửi ${context.imagesAttached}`}
+              {context.imagesAttached > 0
+                ? ` · AI đã xem ${context.imagesAttached} ảnh`
+                : " · AI chưa xem ảnh nào"}
             </p>
           )}
-          {context?.imagePlan &&
-            (context.imagesAvailable?.reporter ?? 0) === 0 && (
-              <p className="text-amber-600">
-                ⚠ Bên khiếu nại không có ảnh bằng chứng nào (không có URL
-                http(s) trong vụ việc).
-              </p>
-            )}
-          {context?.imagePlan && (
-            <p>
-              <span className="font-semibold text-indigo-600">Ảnh đã gửi:</span>{" "}
-              ảnh giao hàng {context.imagePlan.deliveryProof ?? 0} · ảnh chuẩn
-              món {context.imagePlan.menuReference ?? 0} · ảnh khách gửi{" "}
-              {context.imagePlan.reporter ?? 0} · ảnh quán gửi{" "}
-              {context.imagePlan.respondent ?? 0} · ảnh đánh giá{" "}
-              {context.imagePlan.review ?? 0}
-            </p>
-          )}
-          {context?.imagePlan &&
-            (context.imagePlan.menuReference ?? 0) === 0 &&
-            (context.menuItems ?? []).some((item) => !!item.imageUrl) && (
-              <p className="text-red-500">
-                ⚠ Chưa gửi được ảnh chuẩn món — xem cảnh báo phía trên.
-              </p>
-            )}
-          {context?.pii && (
-            <p>
-              <span className="font-semibold text-indigo-600">Ẩn danh:</span>{" "}
-              {context.pii.redactedFields} trường thông tin cá nhân đã che · chế
-              độ {PII_MODE_LABEL[context.pii.mode] ?? context.pii.mode} ·{" "}
-              {context.pii.pseudonymizedIds} ID đã thay bằng mã giả
-            </p>
-          )}
-          {context?.contextStats && (
-            <p>
-              Ngữ cảnh: ~{context.contextStats.estimatedTokens} token · GPS{" "}
-              {context.contextStats.gpsPoints} điểm · ảnh{" "}
-              {context.imagesAttached}
-            </p>
+          {context?.pii && context.pii.mode !== "off" && (
+            <p>Thông tin cá nhân trong hồ sơ đã được che trước khi AI đọc.</p>
           )}
           <p>
             <span className="font-semibold text-green-600">Đã dùng:</span>{" "}
@@ -1516,19 +1686,39 @@ function AnalysisCard({
               .map(humanizeSourceLine)
               .join("; ") || "—"}
           </p>
-          {(suggestion.warnings ?? []).length > 0 && (
-            <p>
-              <span className="font-semibold text-amber-600">Cảnh báo:</span>{" "}
-              {suggestion.warnings.join(" | ")}
-            </p>
-          )}
-          <p>
-            Tokens: {suggestion.usage?.totalTokens ?? "n/a"} (prompt{" "}
-            {suggestion.usage?.promptTokens ?? "n/a"} · output{" "}
-            {suggestion.usage?.outputTokens ?? "n/a"})
-          </p>
         </div>
       </details>
+
+      {/* 🧩 CÁC BƯỚC AI ĐÃ THỰC HIỆN — chỉ quan sát, nói bằng ngôn ngữ nghiệp vụ
+          (không nêu tên bước kỹ thuật). Đóng mặc định để không làm loãng đường
+          đọc ❶→❺. */}
+      {(transcript ||
+        stepsView ||
+        stepsError ||
+        stepsLoading ||
+        traceAvailable) && (
+        <details
+          className="text-[11px] text-gray-500"
+          onToggle={(event) => {
+            if ((event.currentTarget as HTMLDetailsElement).open) {
+              void loadAgentSteps();
+            }
+          }}
+        >
+          <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+            🧩 Các bước AI đã thực hiện (chọn dữ liệu → đọc ảnh → phân tích →
+            kiểm tra chéo)
+          </summary>
+          <div className="mt-1">
+            <AgentTraceBlock
+              transcript={transcript}
+              view={stepsView}
+              loading={stepsLoading}
+              error={stepsError}
+            />
+          </div>
+        </details>
+      )}
 
       {/* ❺ GHI CHÚ & DUYỆT — nằm CUỐI panel: nút duyệt là bước cuối của đường đọc
           ❶→❺, và thanh duyệt dính đáy drawer nên admin cuộn tới đâu vẫn bấm được. */}
@@ -1810,8 +2000,7 @@ function SideImageBlock({
       </p>
       {photos.length > 0 && !analyzedUrls && (
         <p className="text-[10px] text-gray-500">
-          Chưa có danh sách ảnh đã gửi model — bấm “🖼️ Tải ảnh gốc” ở trên rồi
-          phân tích lại để biết ảnh nào AI đã đọc.
+          Bấm “🖼️ Xem ảnh gốc AI đã nhận” ở trên để biết ảnh nào AI đã xem.
         </p>
       )}
     </div>
@@ -1886,13 +2075,13 @@ function PairComparisonBlock({
   return (
     <details className="rounded-lg border border-indigo-100 bg-indigo-50/40 px-2 py-1 text-[11.5px] leading-relaxed text-gray-700">
       <summary className="cursor-pointer font-semibold text-indigo-700">
-        🔗 Ghép cặp ảnh chuẩn món ↔ ảnh khách chụp
-        {pairComparison ? ` (AI đọc được ${readable}/${pairs} cặp)` : ""}
+        🖼️ So sánh ảnh món chuẩn với ảnh khách chụp
+        {pairComparison ? ` (đã so được ${readable}/${pairs} cặp ảnh)` : ""}
       </summary>
       <div className="mt-1 space-y-1">
         {pairComparison && pairComparison.similarityAvg != null && (
           <p>
-            Độ giống trung bình giữa ảnh chuẩn món và ảnh khách chụp:{" "}
+            Độ giống trung bình giữa ảnh mẫu món và ảnh khách chụp:{" "}
             <b>{pairComparison.similarityAvg}%</b>
             {pairComparison.canOverride
               ? " — đủ rõ để hệ thống lật kết luận của AI."
@@ -1982,7 +2171,103 @@ function PairComparisonBlock({
   );
 }
 
-/** Danh sách nguồn dữ liệu AI đã đọc, làm nổi bật nguồn trọng yếu bị thiếu. */
+/**
+ * Các bước AI đã thực hiện (chỉ để đọc — không sửa gì từ đây).
+ *
+ * Chỉ hiển thị thông tin người làm nghiệp vụ cần: bước nào đã làm, kết quả tóm
+ * tắt, cảnh báo (nếu có), thời gian xử lý. Không hiển thị tên nhà cung cấp /
+ * tên mô hình, số token, mã băm hay ký tự đầu vào — những thứ đó chỉ có ý nghĩa
+ * với kỹ thuật và nằm trong log.
+ */
+function AgentTraceBlock({
+  transcript,
+  view,
+  loading,
+  error,
+}: {
+  transcript?: AiAgentTranscript | null;
+  view?: CaseAiAgentStepsView | null;
+  loading?: boolean;
+  error?: string;
+}) {
+  const steps: AiAgentStep[] = transcript?.steps ?? view?.steps ?? [];
+  const rounds = transcript?.rounds ?? view?.rounds ?? 0;
+  const finishedAt = transcript?.finishedAt ?? view?.finishedAt ?? null;
+
+  if (steps.length === 0) {
+    if (loading) {
+      return (
+        <p className="text-[11px] text-gray-500">
+          ⏳ Đang tải các bước xử lý...
+        </p>
+      );
+    }
+    if (error) {
+      return <p className="text-[11px] text-red-500">⚠️ {error}</p>;
+    }
+    return (
+      <p className="text-[11px] text-gray-500">
+        Bản phân tích này chưa có thông tin các bước xử lý (bản ghi cũ hoặc lượt
+        phân tích chỉ chạy một bước).
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[11px] text-gray-500">
+        <span className="font-semibold text-indigo-600">Đã thực hiện:</span>{" "}
+        {steps.length} bước · {rounds} vòng kiểm tra
+        {finishedAt ? ` · xong lúc ${formatDateTime(finishedAt)}` : ""}
+      </p>
+      <ol className="space-y-1">
+        {steps.map((step) => (
+          <li
+            key={`${step.seq}-${step.round}-${step.agentId}`}
+            className="rounded-lg border border-gray-100 bg-white px-2 py-1 text-[11px] leading-relaxed"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold text-gray-700">
+                {step.seq}. {AGENT_LABEL[step.agentId] ?? step.agentId}
+              </span>
+              <Chip tone="bg-indigo-50 text-indigo-700">vòng {step.round}</Chip>
+              <Chip
+                tone={
+                  AGENT_STATUS_TONE[step.status] ?? "bg-gray-100 text-gray-600"
+                }
+              >
+                {AGENT_STATUS_LABEL[step.status] ?? step.status}
+              </Chip>
+              <span className="text-[10px] text-gray-400">
+                {Math.max(1, Math.round(step.durationMs / 1000))} giây
+              </span>
+            </div>
+            {step.outputSummary && (
+              <p className="mt-0.5 text-gray-600">
+                <b>Kết quả:</b>{" "}
+                {step.outputSummary.length > 260
+                  ? `${step.outputSummary.slice(0, 260)}…`
+                  : step.outputSummary}
+              </p>
+            )}
+            {(step.warnings ?? []).length > 0 && (
+              <p className="mt-0.5 text-amber-700">
+                <b>Cảnh báo:</b>{" "}
+                {(step.warnings ?? [])
+                  .map((warning) => humanizeSources(warning))
+                  .join(" | ")}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="text-[10px] text-gray-400">
+        Mỗi bước chỉ hiển thị tóm tắt kết quả, không hiển thị nội dung chi tiết.
+      </p>
+    </div>
+  );
+}
+
 function ContextViewer({ context }: { context: CaseAiContext }) {
   const sources = context.sources ?? [];
   const available = sources.filter((s) => s.available).length;
@@ -1991,7 +2276,7 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
   return (
     <div className="bg-white rounded-lg border border-gray-100 p-2 space-y-1 max-h-64 overflow-y-auto">
       <p className="text-[11px] font-semibold uppercase text-gray-400">
-        Nguồn dữ liệu AI đã nhận ({available}/{sources.length} dùng được ·{" "}
+        Nguồn dữ liệu AI đã đọc ({available}/{sources.length} dùng được ·{" "}
         {context.imagesAttached} ảnh đã gửi
         {context.imagesAvailable
           ? ` · có sẵn ${context.imagesAvailable.reporter ?? 0} ảnh khách, ${context.imagesAvailable.respondent ?? 0} ảnh quán`
@@ -2016,7 +2301,7 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
             >
               {source.available ? "CÓ" : isCritical ? "THIẾU⚠" : "KHÔNG"}
             </span>{" "}
-            {source.name} <span className="text-gray-400">({source.id})</span>
+            {source.name}
             {source.detail ? ` — ${source.detail}` : ""}
           </p>
         );
@@ -2028,8 +2313,8 @@ function ContextViewer({ context }: { context: CaseAiContext }) {
             dung lượng hoặc tải lỗi)
           </p>
           {(context.imageSkipReasons ?? []).slice(0, 3).map((item) => (
-            <p key={item.url} className="text-[10px] text-amber-700 break-all">
-              • {item.url} — {item.reason}
+            <p key={item.url} className="text-[10px] text-amber-700">
+              • {friendlySkipReason(item.reason)}
             </p>
           ))}
         </div>

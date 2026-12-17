@@ -104,7 +104,7 @@ docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet \
 
 `scripts/seed-admin-wallet.sql` luôn đưa ví nền tảng về đúng **100.000.000 VND**
 (mỗi lần chạy chỉ cấp bù phần còn thiếu, không cộng dồn) và ghi kèm 1 bút toán
-`CREDIT` (`referenceType=ADMIN_WALLET_SEED`) để bất biến *số dư = tổng sổ cái*
+`CREDIT` (`referenceType=ADMIN_WALLET_SEED`) để bất biến _số dư = tổng sổ cái_
 vẫn đúng. Đổi số tiền: sửa `v_target` trong file. Kiểm chứng:
 
 ```bash
@@ -113,7 +113,7 @@ docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -f /tmp/v.s
 #   7 truy vấn, tất cả phải trả 0 dòng
 ```
 
-Trên UI: bấm **🔄 Làm mới** ở khối *Ví nền tảng* (dashboard cũng tự refresh mỗi
+Trên UI: bấm **🔄 Làm mới** ở khối _Ví nền tảng_ (dashboard cũng tự refresh mỗi
 30 giây).
 
 > Đừng nhầm **ví nền tảng** (`ownerType=PLATFORM`, `ownerId=PLATFORM_DEFAULT`)

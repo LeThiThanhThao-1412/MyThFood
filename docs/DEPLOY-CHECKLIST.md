@@ -96,7 +96,7 @@ Test-NetConnection 20.2.88.231 -Port 443
 
 - [ ] `bash deploy/vps/preflight.sh && bash deploy/vps/verify.sh` → xanh cả hai
 - [ ] Seed dữ liệu demo: `bash deploy/vps/create-admin.sh --phone <sđt> --promote-only` cho tài khoản admin (script **chỉ** cấp quyền ADMIN, DB mới không có sẵn tài khoản nào; `scripts/create-accounts.ps1` chỉ dùng cho máy dev)
-- [ ] Nạp tiền cho **ví nền tảng** (khối *Ví nền tảng* ở dashboard admin hiện `0₫` trên DB mới — xem `deploy/vps/README.md`):
+- [ ] Nạp tiền cho **ví nền tảng** (khối _Ví nền tảng_ ở dashboard admin hiện `0₫` trên DB mới — xem `deploy/vps/README.md`):
       `docker cp scripts/seed-admin-wallet.sql mythfood-postgres:/tmp/s.sql && docker exec -i mythfood-postgres psql -U mythfood -d mythfood_wallet -v ON_ERROR_STOP=1 -f /tmp/s.sql`
       → `NOTICE: Nạp bù ví PLATFORM/PLATFORM_DEFAULT: 0.00 → 100000000.00` (idempotent, mặc định 100 triệu; đổi `v_target` trong file);
       sau đó `scripts/verify_money_invariants.sql` phải trả **0 dòng** cho cả 7 truy vấn
